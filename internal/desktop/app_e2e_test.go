@@ -38,8 +38,8 @@ func TestAppEndToEndUserJourney(t *testing.T) {
 	if len(boot.Harnesses) == 0 || len(boot.Adapters) == 0 {
 		t.Fatal("bootstrap should include harnesses and adapters")
 	}
-	if boot.Preferences.AlwaysOnTop || boot.Preferences.AutoHideEnabled {
-		t.Fatal("window toggles should default to off")
+	if boot.Preferences.AutoHideEnabled {
+		t.Fatal("auto-hide should default to off")
 	}
 
 	prefs := app.GetPreferences()
@@ -48,25 +48,17 @@ func TestAppEndToEndUserJourney(t *testing.T) {
 	prefs.AutoHideEnabled = true
 	prefs.AutoHideDelayMs = 500
 	prefs.AutoHideRevealDelayMs = 300
-	prefs.AlwaysOnTop = false
 	prefs.ShowDockIcon = true
 	updated, err := app.UpdatePreferences(prefs)
 	if err != nil {
 		t.Fatalf("UpdatePreferences: %v", err)
 	}
-	if updated.Language != "en" || !updated.AutoHideEnabled || updated.AlwaysOnTop {
+	if updated.Language != "en" || !updated.AutoHideEnabled {
 		t.Fatalf("preferences not saved: %+v", updated)
 	}
 
-	if state, err := app.ToggleAlwaysOnTop(); err != nil || !state.AlwaysOnTop {
-		t.Fatalf("ToggleAlwaysOnTop = %+v %v", state, err)
-	}
-	if state, err := app.ToggleAlwaysOnTop(); err != nil || state.AlwaysOnTop {
-		t.Fatalf("ToggleAlwaysOnTop off = %+v %v", state, err)
-	}
-
 	reset := app.ResetSidebarWindow()
-	if reset.Mode != "sidebar" || reset.AlwaysOnTop {
+	if reset.Mode != "sidebar" {
 		t.Fatalf("ResetSidebarWindow = %+v", reset)
 	}
 

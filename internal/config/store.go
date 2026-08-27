@@ -116,7 +116,6 @@ func (s *Store) UpdatePreferences(next domain.Preferences) (domain.Preferences, 
 	prefs.WindowX = next.WindowX
 	prefs.WindowY = next.WindowY
 	prefs.WindowPositionSaved = next.WindowPositionSaved
-	prefs.AlwaysOnTop = next.AlwaysOnTop
 	prefs.AutoHideEnabled = next.AutoHideEnabled
 	prefs.AutoHideEdge = domain.NormalizeAutoHideEdge(next.AutoHideEdge)
 	prefs.AutoHideDelayMs = domain.ClampAutoHideDelayMs(next.AutoHideDelayMs)
@@ -611,7 +610,6 @@ func defaultConfig() domain.AppConfig {
 			PanelWidth:              0,
 			WindowWidth:             320,
 			WindowHeight:            900,
-			AlwaysOnTop:             false,
 			AutoHideEnabled:         false,
 			AutoHideEdge:            domain.AutoHideEdgeAuto,
 			AutoHideDelayMs:         domain.DefaultAutoHideDelayMs,
@@ -731,7 +729,6 @@ func mergePreferences(base domain.Preferences, loaded domain.Preferences) domain
 	base.WindowX = loaded.WindowX
 	base.WindowY = loaded.WindowY
 	base.WindowPositionSaved = loaded.WindowPositionSaved
-	base.AlwaysOnTop = loaded.AlwaysOnTop
 	base.AutoHideEnabled = loaded.AutoHideEnabled
 	base.AutoHideEdge = domain.NormalizeAutoHideEdge(firstNonEmpty(loaded.AutoHideEdge, base.AutoHideEdge))
 	base.AutoHideDelayMs = domain.ClampAutoHideDelayMs(positiveOr(loaded.AutoHideDelayMs, base.AutoHideDelayMs))

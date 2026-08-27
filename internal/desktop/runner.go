@@ -58,7 +58,7 @@ func Run(assets embed.FS) error {
 		MinHeight:                  minHeight,
 		MaxWidth:                   maxWidth,
 		MaxHeight:                  maxHeight,
-		AlwaysOnTop:                prefs.AlwaysOnTop,
+		AlwaysOnTop:                false,
 		UseApplicationMenu:         true,
 		BackgroundColour:           windowBackgroundColour(prefs.Appearance, desktop.Env.IsDarkMode()),
 		Mac:                        macWindowChrome(prefs.Appearance),
@@ -99,6 +99,12 @@ func Run(assets embed.FS) error {
 	mainWindow.RegisterHook(events.Common.WindowDidMove, func(*application.WindowEvent) {
 		service.rememberMainWindowSize()
 	})
+	mainWindow.RegisterHook(events.Common.WindowFocus, func(*application.WindowEvent) {
+		go service.handleMainWindowFocus()
+	})
+	mainWindow.RegisterHook(events.Common.WindowLostFocus, func(*application.WindowEvent) {
+		go service.handleMainWindowLostFocus()
+	})
 
 	return desktop.Run()
 }
@@ -119,7 +125,6 @@ func appMenu(app *App) *application.Menu {
 	sessions.Add(app.menuText("清理会话", "Clear Sessions")).SetAccelerator("CmdOrCtrl+Shift+delete").OnClick(func(*application.Context) { _ = app.ClearSessions() })
 
 	windowMenu := root.AddSubmenu(app.menuText("窗口", "Window"))
-	windowMenu.Add(app.menuText("置顶开关", "Toggle Always On Top")).SetAccelerator("CmdOrCtrl+Shift+t").OnClick(func(*application.Context) { _, _ = app.ToggleAlwaysOnTop() })
 	windowMenu.Add(app.menuText("重置位置", "Reset Position")).OnClick(func(*application.Context) { _ = app.ResetSidebarWindow() })
 	return root
 }

@@ -342,15 +342,6 @@ export function ShowWindow(): $CancellablePromise<domain$0.ActionResult> {
 }
 
 /**
- * ToggleAlwaysOnTop 切换主窗口置顶状态
- */
-export function ToggleAlwaysOnTop(): $CancellablePromise<domain$0.WindowState> {
-    return $Call.ByID(2286002874).then(($result: any) => {
-        return $$createType18($result);
-    });
-}
-
-/**
  * UpdateHarness 更新助手配置并广播最新列表
  */
 export function UpdateHarness(next: domain$0.Harness): $CancellablePromise<domain$0.Harness> {

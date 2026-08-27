@@ -1,10 +1,14 @@
 package desktop
 
 import (
+	"time"
+
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"siwap/internal/domain"
 )
+
+const raisePinReleaseDelay = 200 * time.Millisecond
 
 // ShowWindow 显示主窗口并切到前台
 func (a *App) ShowWindow() domain.ActionResult {
@@ -21,10 +25,7 @@ func (a *App) showWindowLocked() domain.ActionResult {
 	a.autoHideFrozen.Store(false)
 	a.autoHidePeeked.Store(false)
 	a.restoreMainWindowGeometry()
-	a.applyAlwaysOnTopPreference()
-	a.mainWindow.Show()
-	a.mainWindow.Restore()
-	a.mainWindow.Focus()
+	a.raiseMainWindowLocked()
 	a.deferShowDockIcon()
 	return domain.ActionResult{OK: true, Status: "shown", Message: "Window shown."}
 }
@@ -67,6 +68,7 @@ func (a *App) hideWindowFrameLocked() {
 	if a.mainWindow == nil {
 		return
 	}
+	a.releaseRaisePinLocked()
 	a.mainWindow.Hide()
 	a.applyDockPreferenceForWindowState(a.config.Preferences().ShowDockIcon, false)
 }
@@ -80,21 +82,75 @@ func (a *App) Quit() domain.ActionResult {
 	return domain.ActionResult{OK: true, Status: "quit", Message: "Quit requested."}
 }
 
-// ToggleAlwaysOnTop 切换主窗口置顶状态
-func (a *App) ToggleAlwaysOnTop() (domain.WindowState, error) {
-	prefs := a.config.Preferences()
-	prefs.AlwaysOnTop = !prefs.AlwaysOnTop
-	updated, err := a.config.UpdatePreferences(prefs)
-	a.applyAlwaysOnTopPreference()
-	return domain.WindowState{Width: updated.WindowWidth, Height: updated.WindowHeight, AlwaysOnTop: updated.AlwaysOnTop, Mode: "normal"}, err
-}
-
-// applyAlwaysOnTopPreference 按用户设置应用置顶，收起时也不再强制置顶
-func (a *App) applyAlwaysOnTopPreference() {
+// raiseMainWindowLocked 展开时浮到最前并抢焦点；未真正前台时保持浮层，避免被其他应用挡住
+func (a *App) raiseMainWindowLocked() {
 	if a.mainWindow == nil {
 		return
 	}
-	a.mainWindow.SetAlwaysOnTop(a.config.Preferences().AlwaysOnTop)
+	a.raisePinned.Store(true)
+	a.mainWindow.SetAlwaysOnTop(true)
+	a.mainWindow.Show()
+	a.mainWindow.Restore()
+	a.mainWindow.Focus()
+	a.deferReleaseRaisePin()
+}
+
+// releaseRaisePinLocked 取消展开时的临时浮层
+func (a *App) releaseRaisePinLocked() {
+	a.raisePinned.Store(false)
+	if a.mainWindow != nil {
+		a.mainWindow.SetAlwaysOnTop(false)
+	}
+}
+
+// deferReleaseRaisePin 焦点稳定到前台后再取消临时浮层
+func (a *App) deferReleaseRaisePin() {
+	go func() {
+		time.Sleep(raisePinReleaseDelay)
+		a.releaseRaisePinIfFocused()
+	}()
+}
+
+// releaseRaisePinIfFocused 窗口已是前台时取消临时浮层，否则继续保持
+func (a *App) releaseRaisePinIfFocused() {
+	a.windowActionMu.Lock()
+	defer a.windowActionMu.Unlock()
+	if a.mainWindow == nil {
+		return
+	}
+	if a.autoHidePeeked.Load() || !a.mainWindow.IsVisible() {
+		a.releaseRaisePinLocked()
+		return
+	}
+	if a.autoHideFrozen.Load() {
+		return
+	}
+	if a.mainWindow.IsFocused() {
+		a.releaseRaisePinLocked()
+	}
+}
+
+// handleMainWindowFocus 主窗口真正成为前台后再取消临时浮层
+func (a *App) handleMainWindowFocus() {
+	a.deferReleaseRaisePin()
+}
+
+// handleMainWindowLostFocus 失焦时：收起则取消浮层，贴边展开未到前台则继续保持
+func (a *App) handleMainWindowLostFocus() {
+	a.windowActionMu.Lock()
+	defer a.windowActionMu.Unlock()
+	if a.mainWindow == nil || a.autoHidePeeked.Load() || !a.mainWindow.IsVisible() {
+		a.releaseRaisePinLocked()
+		return
+	}
+	if !a.raisePinned.Load() {
+		return
+	}
+	if !a.config.Preferences().AutoHideEnabled {
+		a.releaseRaisePinLocked()
+		return
+	}
+	a.mainWindow.SetAlwaysOnTop(true)
 }
 
 // ResetSidebarWindow 重置侧边栏窗口尺寸和位置
@@ -108,10 +164,10 @@ func (a *App) ResetSidebarWindow() domain.WindowState {
 	_, _ = a.config.UpdatePreferences(prefs)
 	a.alignSidebarWindow()
 	if a.mainWindow != nil {
-		a.mainWindow.Show()
+		a.raiseMainWindowLocked()
 	}
 	prefs = a.config.Preferences()
-	return domain.WindowState{Width: prefs.WindowWidth, Height: prefs.WindowHeight, AlwaysOnTop: prefs.AlwaysOnTop, Mode: "sidebar"}
+	return domain.WindowState{Width: prefs.WindowWidth, Height: prefs.WindowHeight, Mode: "sidebar"}
 }
 
 // handleSecondInstanceLaunch 处理第二个应用实例的启动请求

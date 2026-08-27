@@ -13,9 +13,6 @@ import (
 func (a *App) UpdatePreferences(prefs domain.Preferences) (domain.Preferences, error) {
 	previous := a.config.Preferences()
 	updated, err := a.config.UpdatePreferences(prefs)
-	if a.mainWindow != nil {
-		a.mainWindow.SetAlwaysOnTop(updated.AlwaysOnTop)
-	}
 	a.applyTheme(updated.Appearance)
 	// Rebuilding the native app menu from a service callback can terminate the
 	// Wails dev primary process on macOS. The UI language updates immediately;

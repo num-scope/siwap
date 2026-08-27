@@ -45,7 +45,6 @@ const emit = defineEmits<{
   'update:settings-section': [section: SettingsSection]
   close: []
   'change-preference': [key: keyof Preferences, value: Preferences[keyof Preferences]]
-  'toggle-always-on-top': []
   'reset-window': []
   'reset-preferences': []
   'choose-project': []
@@ -92,7 +91,6 @@ const emit = defineEmits<{
       :preferences="preferences"
       :platform="platform"
       @change-preference="(key, value) => emit('change-preference', key, value)"
-      @toggle-always-on-top="emit('toggle-always-on-top')"
       @reset-window="emit('reset-window')"
       @reset-preferences="emit('reset-preferences')"
     />

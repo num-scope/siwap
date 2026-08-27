@@ -21,7 +21,6 @@ defineProps<{
 
 const emit = defineEmits<{
   'change-preference': [key: keyof Preferences, value: Preferences[keyof Preferences]]
-  'toggle-always-on-top': []
   'reset-window': []
   'reset-preferences': []
 }>()
@@ -120,13 +119,6 @@ function normalizeShortcutKey(code: string, key: string) {
       </label>
     </div>
     <div class="flex flex-col gap-3 py-1">
-      <label class="inline-flex cursor-pointer items-center gap-2.5 text-base"
-        ><Switch
-          :model-value="preferences.alwaysOnTop"
-          @update:model-value="emit('toggle-always-on-top')"
-        />
-        {{ t('settings.alwaysOnTop') }}</label
-      >
       <label
         v-if="platform === 'darwin'"
         class="inline-flex cursor-pointer items-center gap-2.5 text-base"

@@ -54,6 +54,7 @@ type App struct {
 	sessionMisses    map[string]int
 	autoHideFrozen   atomic.Bool
 	autoHidePeeked   atomic.Bool
+	raisePinned      atomic.Bool
 	windowFrameReady atomic.Bool
 }
 

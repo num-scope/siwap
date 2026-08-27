@@ -33,7 +33,6 @@ const messages = {
   'appearance.light': 'Light',
   'appearance.dark': 'Dark',
   'settings.summonShortcut': 'Summon shortcut',
-  'settings.alwaysOnTop': 'Always on top',
   'settings.autoHide': 'Auto-hide window',
   'settings.autoHideHint':
     'When snapped to the left or right edge, the window slides to a thin strip and expands again on hover. It does not auto-hide while floating',
@@ -93,7 +92,6 @@ const messages = {
   'action.reorderProjects': 'Reorder projects',
   'action.reorderTerminals': 'Reorder terminals',
   'action.reorderAssistants': 'Reorder assistants',
-  'action.pinWindow': 'Pin window',
   'action.openSettings': 'Open settings',
   'terminal.available': 'Available',
   'worktree.baseBranch': 'Base branch',

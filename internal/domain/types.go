@@ -42,7 +42,6 @@ type Preferences struct {
 	WindowX                 int      `json:"windowX"`
 	WindowY                 int      `json:"windowY"`
 	WindowPositionSaved     bool     `json:"windowPositionSaved"`
-	AlwaysOnTop             bool     `json:"alwaysOnTop"`
 	AutoHideEnabled         bool     `json:"autoHideEnabled"`
 	AutoHideEdge            string   `json:"autoHideEdge"`
 	AutoHideDelayMs         int      `json:"autoHideDelayMs"`
@@ -202,10 +201,9 @@ type WorktreeBranchState struct {
 
 // WindowState 表示桌面窗口状态
 type WindowState struct {
-	Width       int    `json:"width"`
-	Height      int    `json:"height"`
-	AlwaysOnTop bool   `json:"alwaysOnTop"`
-	Mode        string `json:"mode"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
+	Mode   string `json:"mode"`
 }
 
 // Bootstrap 表示前端启动时需要的一次性数据

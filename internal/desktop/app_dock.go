@@ -56,6 +56,13 @@ func (a *App) deferShowDockIcon() {
 	go func() {
 		time.Sleep(50 * time.Millisecond)
 		a.dockService.ShowAppIcon()
+		time.Sleep(30 * time.Millisecond)
+		a.windowActionMu.Lock()
+		defer a.windowActionMu.Unlock()
+		if a.mainWindow == nil || !a.mainWindow.IsVisible() || a.autoHidePeeked.Load() {
+			return
+		}
+		a.raiseMainWindowLocked()
 	}()
 }
 

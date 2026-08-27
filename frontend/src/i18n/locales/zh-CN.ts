@@ -33,7 +33,6 @@ const messages = {
   'appearance.light': '明亮',
   'appearance.dark': '深色',
   'settings.summonShortcut': '呼出快捷键',
-  'settings.alwaysOnTop': '保持置顶',
   'settings.autoHide': '自动隐藏窗口',
   'settings.autoHideHint':
     '窗口贴在左或右边缘时，鼠标离开后会滑到边缘只留一条，移上去再展开；没有贴边时不会收起',
@@ -93,7 +92,6 @@ const messages = {
   'action.reorderProjects': '项目排序',
   'action.reorderTerminals': '终端排序',
   'action.reorderAssistants': '助手排序',
-  'action.pinWindow': '置顶',
   'action.openSettings': '打开设置',
   'terminal.available': '可用',
   'worktree.baseBranch': '基础分支',

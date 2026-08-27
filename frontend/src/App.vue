@@ -236,13 +236,12 @@ async function changeSettingsWorktreeProject(projectId: string) {
   await refreshWorktreeBranches()
 }
 
-const { savePreferences, changePreference, toggleAlwaysOnTop, resetPreferences } =
-  usePreferencesActions({
-    preferences,
-    run,
-    t,
-    confirm: confirmAction,
-  })
+const { savePreferences, changePreference, resetPreferences } = usePreferencesActions({
+  preferences,
+  run,
+  t,
+  confirm: confirmAction,
+})
 
 const {
   changeDefaultAdapter,
@@ -543,7 +542,6 @@ onBeforeUnmount(() => {
       @update:settings-section="settingsSection = $event"
       @close="closeSettings"
       @change-preference="changePreference"
-      @toggle-always-on-top="toggleAlwaysOnTop"
       @reset-window="ResetSidebarWindow()"
       @reset-preferences="resetPreferences"
       @choose-project="chooseProjectDirectory"

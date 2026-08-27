@@ -93,9 +93,6 @@ func TestMergePreferencesPreservesWindowPosition(t *testing.T) {
 func TestDefaultWindowTogglesAreDisabled(t *testing.T) {
 	store := testStore(t)
 	prefs := store.Preferences()
-	if prefs.AlwaysOnTop {
-		t.Fatal("AlwaysOnTop should be disabled by default")
-	}
 	if prefs.ShowDockIcon {
 		t.Fatal("ShowDockIcon should be disabled by default")
 	}

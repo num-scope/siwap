@@ -321,7 +321,6 @@ export class Preferences {
     "windowX": number;
     "windowY": number;
     "windowPositionSaved": boolean;
-    "alwaysOnTop": boolean;
     "autoHideEnabled": boolean;
     "autoHideEdge": string;
     "autoHideDelayMs": number;
@@ -388,9 +387,6 @@ export class Preferences {
         }
         if (!("windowPositionSaved" in $$source)) {
             this["windowPositionSaved"] = false;
-        }
-        if (!("alwaysOnTop" in $$source)) {
-            this["alwaysOnTop"] = false;
         }
         if (!("autoHideEnabled" in $$source)) {
             this["autoHideEnabled"] = false;
@@ -813,7 +809,6 @@ export class TerminalSessionRef {
 export class WindowState {
     "width": number;
     "height": number;
-    "alwaysOnTop": boolean;
     "mode": string;
 
     /** Creates a new WindowState instance. */
@@ -823,9 +818,6 @@ export class WindowState {
         }
         if (!("height" in $$source)) {
             this["height"] = 0;
-        }
-        if (!("alwaysOnTop" in $$source)) {
-            this["alwaysOnTop"] = false;
         }
         if (!("mode" in $$source)) {
             this["mode"] = "";

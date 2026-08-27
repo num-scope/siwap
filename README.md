@@ -12,7 +12,7 @@ Siwap is a desktop launcher for project-based AI assistant sessions. It stays as
 - Built-in Claude Code, Codex, and OpenCode launchers
 - Custom AI assistants and custom terminal profiles
 - Session focus, close, filtering, and failed-launch retention
-- Always-on-top, focus-loss hiding, left-edge reveal, and configurable summon shortcut
+- Focus-loss hiding, left-edge reveal, and configurable summon shortcut
 - System, light, and dark appearance with Chinese and English language support
 
 ## Tech Stack

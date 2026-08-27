@@ -135,12 +135,6 @@ func (a *App) RunAction(action string) domain.ActionResult {
 		return a.HideWindow()
 	case "show":
 		return a.ShowWindow()
-	case "toggleAlwaysOnTop":
-		_, err := a.ToggleAlwaysOnTop()
-		if err != nil {
-			return domain.ActionResult{OK: false, Status: "failed", Message: err.Error()}
-		}
-		return domain.ActionResult{OK: true, Status: "always-on-top", Message: "Always-on-top toggled."}
 	default:
 		return domain.ActionResult{OK: false, Status: "unknown", Message: "Unknown action: " + action}
 	}

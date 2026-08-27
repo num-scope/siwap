@@ -19,7 +19,6 @@ export type Preferences = {
   windowHeight: number
   windowX: number
   windowY: number
-  alwaysOnTop: boolean
   autoHideEnabled: boolean
   autoHideEdge: 'auto' | 'left' | 'right' | 'top'
   autoHideDelayMs: number
@@ -142,7 +141,7 @@ export type WorktreeBranchState = {
   branches: string[]
   defaultBaseBranch: string
 }
-export type WindowState = { width: number; height: number; alwaysOnTop: boolean; mode: string }
+export type WindowState = { width: number; height: number; mode: string }
 export type Bootstrap = {
   version: string
   platform: string

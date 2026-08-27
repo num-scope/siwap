@@ -118,6 +118,29 @@ func TestRestoreMainWindowGeometryMarksFrameReadyWithoutWindow(t *testing.T) {
 	}
 }
 
+// TestReleaseRaisePinLockedClearsFlagWithoutWindow 无真实窗口时也能清掉展开浮层标记
+func TestReleaseRaisePinLockedClearsFlagWithoutWindow(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	app := NewApp()
+	app.raisePinned.Store(true)
+	app.releaseRaisePinLocked()
+	if app.raisePinned.Load() {
+		t.Fatal("raise pin should be cleared")
+	}
+}
+
+// TestHandleMainWindowLostFocusReleasesWhenPeeked 收起细条后失焦要取消临时浮层
+func TestHandleMainWindowLostFocusReleasesWhenPeeked(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	app := NewApp()
+	app.raisePinned.Store(true)
+	app.autoHidePeeked.Store(true)
+	app.handleMainWindowLostFocus()
+	if app.raisePinned.Load() {
+		t.Fatal("peeked window should not stay raise-pinned")
+	}
+}
+
 // TestClampMainWindowHeight 验证高度上限为屏幕最大高度，不强制钉死当前位置
 func TestClampMainWindowHeight(t *testing.T) {
 	if got := clampMainWindowHeight(0, 620, 1080); got != 1080 {

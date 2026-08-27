@@ -22,7 +22,6 @@ export const fallbackPreferences: Preferences = {
   windowHeight: 900,
   windowX: 0,
   windowY: 0,
-  alwaysOnTop: false,
   autoHideEnabled: false,
   autoHideEdge: 'auto',
   autoHideDelayMs: 800,

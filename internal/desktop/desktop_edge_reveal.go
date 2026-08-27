@@ -364,8 +364,8 @@ func (a *App) slideHideMainWindow(edge string) {
 	to := peekWindowLayout(edge, fromX, fromY, width, height, autoHidePeekSize, screen)
 	a.autoHideFrozen.Store(true)
 	a.animateWindowLayout(from, to)
-	a.applyAlwaysOnTopPreference()
 	a.autoHidePeeked.Store(true)
+	a.releaseRaisePinLocked()
 	a.autoHideFrozen.Store(false)
 }
 
@@ -392,14 +392,12 @@ func (a *App) slideShowMainWindow(edge string) {
 		a.mainWindow.SetMinSize(from.width, from.height)
 		a.mainWindow.SetSize(from.width, from.height)
 		a.mainWindow.SetPosition(from.x, from.y)
-		a.mainWindow.Show()
-		a.mainWindow.Restore()
 	}
+	a.raiseMainWindowLocked()
 	a.animateWindowLayout(from, to)
 	a.autoHideFrozen.Store(false)
 	a.applyMainWindowScreenLimits()
-	a.applyAlwaysOnTopPreference()
-	a.mainWindow.Focus()
+	a.deferReleaseRaisePin()
 	a.deferShowDockIcon()
 }
 
