@@ -64,32 +64,40 @@ function onDragEnd() {
 </script>
 
 <template>
-  <section class="settings-page settings-page-layout">
-    <div class="settings-actions">
+  <section class="grid max-w-[720px] gap-8">
+    <div class="flex flex-wrap items-center gap-2">
       <Button variant="default" @click="emit('choose')">{{
         t('project.chooseLocalFolder')
       }}</Button>
     </div>
-    <div class="native-list">
+    <div class="grid gap-2">
       <article
         v-for="project in localItems"
         :key="project.id"
         draggable="true"
         :class="[
-          'native-row project-item',
-          project.isDefault ? 'is-default' : '',
+          'grid grid-cols-1 items-center gap-3 rounded-lg border border-border bg-card px-6 py-3 text-card-foreground transition-colors hover:bg-accent/60 sm:grid-cols-[18px_minmax(0,1fr)_auto]',
+          project.isDefault ? 'border-primary/70 bg-primary/10' : '',
           draggedId === project.id ? 'opacity-30 scale-[0.97]' : '',
         ]"
         @dragstart="onDragStart($event, project.id)"
         @dragover="onDragOver($event, project.id)"
         @dragend="onDragEnd"
       >
-        <span class="drag-handle" aria-hidden="true">⋮⋮</span>
-        <div>
-          <strong>{{ projectName(project) }}</strong>
-          <small>{{ project.path }}</small>
+        <span
+          class="hidden cursor-grab text-base tracking-tighter text-muted-foreground/50 select-none sm:inline active:cursor-grabbing"
+          aria-hidden="true"
+          >⋮⋮</span
+        >
+        <div class="min-w-0">
+          <strong class="block min-w-0 truncate font-semibold tracking-tight">{{
+            projectName(project)
+          }}</strong>
+          <small class="mt-0.5 block min-w-0 truncate text-xs leading-snug text-muted-foreground">{{
+            project.path
+          }}</small>
         </div>
-        <div class="row-actions row-actions-layout">
+        <div class="flex flex-wrap items-center justify-start gap-1.5 sm:justify-end">
           <Button v-if="!project.isDefault" @click="emit('set-default', project.id)">{{
             t('project.setDefault')
           }}</Button>
@@ -99,6 +107,11 @@ function onDragEnd() {
         </div>
       </article>
     </div>
-    <p v-if="projects.length === 0" class="settings-empty">{{ t('project.empty') }}</p>
+    <p
+      v-if="projects.length === 0"
+      class="px-4 py-4 text-center text-sm leading-relaxed text-muted-foreground"
+    >
+      {{ t('project.empty') }}
+    </p>
   </section>
 </template>

@@ -34,6 +34,10 @@ tasks:
     summary: Runs the application in development mode
     cmds:
       - '{{.WAILS3}} dev -config ./build/config.yml -port {{.VITE_PORT}}'
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+      CGO_CFLAGS: "-mmacosx-version-min=13.0"
+      CGO_LDFLAGS: "-mmacosx-version-min=13.0 -Wl,-no_warn_duplicate_libraries"
 
   test:
     summary: Runs Go tests and frontend build
@@ -41,3 +45,7 @@ tasks:
       - task: common:build:frontend
     cmds:
       - go test ./...
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+      CGO_CFLAGS: "-mmacosx-version-min=13.0"
+      CGO_LDFLAGS: "-mmacosx-version-min=13.0 -Wl,-no_warn_duplicate_libraries"

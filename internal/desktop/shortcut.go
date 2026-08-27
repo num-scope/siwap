@@ -10,6 +10,9 @@ import (
 
 // registerShortcut 注册全局呼出快捷键
 func (a *App) registerShortcut(shortcut string) {
+	if a.desktop == nil {
+		return
+	}
 	mods, key, ok := parseShortcut(shortcut)
 	if !ok {
 		a.unregisterShortcut()

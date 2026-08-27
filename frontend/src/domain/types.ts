@@ -20,6 +20,10 @@ export type Preferences = {
   windowX: number
   windowY: number
   alwaysOnTop: boolean
+  autoHideEnabled: boolean
+  autoHideEdge: 'auto' | 'left' | 'right' | 'top'
+  autoHideDelayMs: number
+  autoHideRevealDelayMs: number
 }
 export type TerminalProfile = {
   id: string

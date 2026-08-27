@@ -23,6 +23,10 @@ export const fallbackPreferences: Preferences = {
   windowX: 0,
   windowY: 0,
   alwaysOnTop: false,
+  autoHideEnabled: false,
+  autoHideEdge: 'auto',
+  autoHideDelayMs: 800,
+  autoHideRevealDelayMs: 1000,
 }
 
 export function normalizePreferences(input?: Partial<Preferences>): Preferences {

@@ -322,6 +322,10 @@ export class Preferences {
     "windowY": number;
     "windowPositionSaved": boolean;
     "alwaysOnTop": boolean;
+    "autoHideEnabled": boolean;
+    "autoHideEdge": string;
+    "autoHideDelayMs": number;
+    "autoHideRevealDelayMs": number;
 
     /** Creates a new Preferences instance. */
     constructor($$source: Partial<Preferences> = {}) {
@@ -387,6 +391,18 @@ export class Preferences {
         }
         if (!("alwaysOnTop" in $$source)) {
             this["alwaysOnTop"] = false;
+        }
+        if (!("autoHideEnabled" in $$source)) {
+            this["autoHideEnabled"] = false;
+        }
+        if (!("autoHideEdge" in $$source)) {
+            this["autoHideEdge"] = "";
+        }
+        if (!("autoHideDelayMs" in $$source)) {
+            this["autoHideDelayMs"] = 0;
+        }
+        if (!("autoHideRevealDelayMs" in $$source)) {
+            this["autoHideRevealDelayMs"] = 0;
         }
 
         Object.assign(this, $$source);

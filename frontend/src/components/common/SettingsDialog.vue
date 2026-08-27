@@ -32,13 +32,14 @@ const { t } = useI18n({ useScope: 'global' })
 <template>
   <section
     v-if="visible"
-    class="settings-dialog"
+    class="flex bg-background"
+    :class="isSettingsWindow ? 'static h-screen w-screen' : 'fixed inset-0 z-50'"
     :role="isSettingsWindow ? undefined : 'dialog'"
     :aria-modal="isSettingsWindow ? undefined : 'true'"
     :aria-label="t('settings.title')"
   >
-    <SidebarProvider class="settings-sidebar-provider">
-      <Sidebar collapsible="none" class="settings-sidebar">
+    <SidebarProvider class="h-full min-h-0 w-full">
+      <Sidebar collapsible="none">
         <SidebarContent>
           <SidebarGroup>
             <SidebarGroupContent>
@@ -57,11 +58,13 @@ const { t } = useI18n({ useScope: 'global' })
           </SidebarGroup>
         </SidebarContent>
       </Sidebar>
-      <SidebarInset class="settings-inset">
-        <section class="settings-pane settings-pane-layout">
+      <SidebarInset class="grid min-w-0 grid-rows-[minmax(0,1fr)_auto]">
+        <section class="min-w-0 overflow-y-auto p-7 sm:p-8">
           <slot />
         </section>
-        <footer class="settings-footer settings-footer-layout">
+        <footer
+          class="flex justify-end gap-2 border-t border-border bg-background px-6 py-3 sm:px-8"
+        >
           <Button variant="default" @click="emit('close')">{{ t('common.done') }}</Button>
         </footer>
       </SidebarInset>

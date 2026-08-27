@@ -50,9 +50,11 @@ function onWorktreeChange(value: string) {
 </script>
 
 <template>
-  <section class="context-stack context-stack-layout" :aria-label="t('main.launchContext')">
-    <div class="control-field">
-      <span id="project-select-label">{{ t('nav.projects') }}</span>
+  <section class="grid gap-2.5 px-6 pt-3.5 pb-2" :aria-label="t('main.launchContext')">
+    <div class="grid gap-1.5">
+      <span id="project-select-label" class="text-sm font-medium text-muted-foreground">{{
+        t('nav.projects')
+      }}</span>
       <Select
         :model-value="preferences.selectedProjectId"
         @update:model-value="onProjectChange(String($event))"
@@ -71,8 +73,10 @@ function onWorktreeChange(value: string) {
       </Select>
     </div>
 
-    <div class="control-field">
-      <span id="worktree-select-label">{{ t('nav.worktrees') }}</span>
+    <div class="grid gap-1.5">
+      <span id="worktree-select-label" class="text-sm font-medium text-muted-foreground">{{
+        t('nav.worktrees')
+      }}</span>
       <Select
         :model-value="selectedWorktreePath || '__project'"
         :disabled="!selectedProject"
@@ -92,8 +96,10 @@ function onWorktreeChange(value: string) {
       </Select>
     </div>
 
-    <div class="control-field">
-      <span id="terminal-select-label">{{ t('nav.terminal') }}</span>
+    <div class="grid gap-1.5">
+      <span id="terminal-select-label" class="text-sm font-medium text-muted-foreground">{{
+        t('nav.terminal')
+      }}</span>
       <Select
         :model-value="preferences.defaultAdapterId"
         @update:model-value="emit('change-default-adapter', String($event))"

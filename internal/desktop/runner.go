@@ -12,7 +12,6 @@ import (
 func Run(assets embed.FS) error {
 	service := NewApp()
 	prefs := service.config.Preferences()
-	windowWidth := positivePanelWidth(prefs.PanelWidth)
 	dockService := dock.New()
 	service.attachDockService(dockService)
 
@@ -34,6 +33,7 @@ func Run(assets embed.FS) error {
 			OnSecondInstanceLaunch: service.handleSecondInstanceLaunch,
 		},
 		ShouldQuit: func() bool {
+			service.rememberMainWindowSize()
 			_ = service.config.Flush()
 			return true
 		},
@@ -41,13 +41,23 @@ func Run(assets embed.FS) error {
 
 	desktop.Menu.Set(appMenu(service))
 
+	minWidth, maxWidth, minHeight, maxHeight := windowLimitsFromDesktop(desktop)
+	preferredWidth := prefs.WindowWidth
+	if preferredWidth <= 0 {
+		preferredWidth = prefs.PanelWidth
+	}
+	windowWidth := clampMainWindowWidth(preferredWidth, minWidth, maxWidth)
+	windowHeight := clampMainWindowHeight(prefs.WindowHeight, minHeight, maxHeight)
+
 	windowOpts := application.WebviewWindowOptions{
 		Name:                       "main",
 		Title:                      "Siwap",
 		Width:                      windowWidth,
-		Height:                     prefs.WindowHeight,
-		MinWidth:                   260,
-		MinHeight:                  620,
+		Height:                     windowHeight,
+		MinWidth:                   minWidth,
+		MinHeight:                  minHeight,
+		MaxWidth:                   maxWidth,
+		MaxHeight:                  maxHeight,
 		AlwaysOnTop:                prefs.AlwaysOnTop,
 		UseApplicationMenu:         true,
 		BackgroundColour:           windowBackgroundColour(prefs.Appearance, desktop.Env.IsDarkMode()),
@@ -70,9 +80,11 @@ func Run(assets embed.FS) error {
 
 	mainWindow.RegisterHook(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
 		service.applyTheme(service.config.Preferences().Appearance)
+		service.restoreMainWindowGeometry()
 		service.showDockForForegroundWindow()
 		service.registerShortcut(service.config.Preferences().GlobalShortcut)
 		service.startEdgeRevealWatcher()
+		service.startSessionWatcher()
 	})
 	desktop.Event.OnApplicationEvent(events.Common.ThemeChanged, func(*application.ApplicationEvent) {
 		service.applyTheme(service.config.Preferences().Appearance)

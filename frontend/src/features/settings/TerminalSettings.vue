@@ -131,9 +131,9 @@ const submitTerminalProfile = terminalProfileForm.handleSubmit((values) => {
 </script>
 
 <template>
-  <section class="settings-page settings-page-layout">
+  <section class="grid max-w-[720px] gap-8">
     <template v-if="!terminalProfileOpen">
-      <div class="field-label">
+      <div class="grid gap-1.5 text-sm font-medium text-muted-foreground">
         {{ t('terminal.default') }}
         <Select
           :model-value="preferences.defaultAdapterId"
@@ -152,29 +152,35 @@ const submitTerminalProfile = terminalProfileForm.handleSubmit((values) => {
           </SelectContent>
         </Select>
       </div>
-      <TransitionGroup tag="div" name="drag-list" class="native-list">
+      <TransitionGroup tag="div" name="drag-list" class="grid gap-2">
         <article
           v-for="adapter in localItems"
           :key="adapter.id"
           draggable="true"
           :class="[
-            'native-row',
-            adapter.id === preferences.defaultAdapterId ? 'is-default' : '',
+            'grid grid-cols-1 items-center gap-3 rounded-lg border border-border bg-card px-6 py-3 text-card-foreground transition-colors hover:bg-accent/60 sm:grid-cols-[18px_minmax(0,1fr)_auto]',
+            adapter.id === preferences.defaultAdapterId ? 'border-primary/70 bg-primary/10' : '',
             draggedId === adapter.id ? 'opacity-30 scale-[0.97]' : '',
           ]"
           @dragstart="onDragStart($event, adapter.id)"
           @dragover="onDragOver($event, adapter.id)"
           @dragend="onDragEnd"
         >
-          <span class="drag-handle" aria-hidden="true">⋮⋮</span>
-          <div>
-            <strong>{{ adapter.label }}</strong>
-            <small
+          <span
+            class="hidden cursor-grab text-base tracking-tighter text-muted-foreground/50 select-none sm:inline active:cursor-grabbing"
+            aria-hidden="true"
+            >⋮⋮</span
+          >
+          <div class="min-w-0">
+            <strong class="block min-w-0 truncate font-semibold tracking-tight">{{
+              adapter.label
+            }}</strong>
+            <small class="mt-0.5 block min-w-0 truncate text-xs leading-snug text-muted-foreground"
               >{{ availabilityText(adapter)
               }}{{ adapter.message ? ` · ${adapter.message}` : '' }}</small
             >
           </div>
-          <div class="row-actions row-actions-layout">
+          <div class="flex flex-wrap items-center justify-start gap-1.5 sm:justify-end">
             <Switch
               :model-value="adapter.enabled"
               :disabled="!adapter.installed"
@@ -183,31 +189,45 @@ const submitTerminalProfile = terminalProfileForm.handleSubmit((values) => {
           </div>
         </article>
       </TransitionGroup>
-      <h3>{{ t('terminal.customTerminals') }}</h3>
-      <div class="settings-actions">
+      <h3 class="text-[0.72rem] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+        {{ t('terminal.customTerminals') }}
+      </h3>
+      <div class="flex flex-wrap items-center gap-2">
         <Button variant="default" @click="emit('open-profile')">{{ t('terminal.add') }}</Button>
       </div>
-      <div class="native-list compact">
-        <article v-for="profile in terminalProfiles" :key="profile.id" class="native-row">
-          <div>
-            <strong>{{ profile.label }}</strong>
-            <small>{{ profile.executablePath }}</small>
+      <div class="grid gap-1">
+        <article
+          v-for="profile in terminalProfiles"
+          :key="profile.id"
+          class="grid grid-cols-1 items-center gap-3 rounded-lg border border-border bg-card px-6 py-3 text-card-foreground transition-colors hover:bg-accent/60 sm:grid-cols-[minmax(0,1fr)_auto]"
+        >
+          <div class="min-w-0">
+            <strong class="block min-w-0 truncate font-semibold tracking-tight">{{
+              profile.label
+            }}</strong>
+            <small
+              class="mt-0.5 block min-w-0 truncate text-xs leading-snug text-muted-foreground"
+              >{{ profile.executablePath }}</small
+            >
           </div>
-          <div class="row-actions row-actions-layout">
+          <div class="flex flex-wrap items-center justify-start gap-1.5 sm:justify-end">
             <Button @click="emit('open-profile', profile)">{{ t('common.edit') }}</Button>
             <Button variant="destructive" @click="emit('remove-profile', profile.id)">{{
               t('common.remove')
             }}</Button>
           </div>
         </article>
-        <p v-if="terminalProfiles.length === 0" class="settings-empty">
+        <p
+          v-if="terminalProfiles.length === 0"
+          class="px-4 py-4 text-center text-sm leading-relaxed text-muted-foreground"
+        >
           {{ t('terminal.emptyCustom') }}
         </p>
       </div>
     </template>
     <template v-else>
-      <form class="settings-form" @submit.prevent="submitTerminalProfile">
-        <div class="form-grid terminal-profile-form">
+      <form class="grid gap-3.5" @submit.prevent="submitTerminalProfile">
+        <div class="grid max-w-[520px] gap-3">
           <FormField v-slot="{ value, handleChange, handleBlur }" name="label">
             <FormItem>
               <FormLabel>{{ t('common.name') }}</FormLabel>
@@ -231,8 +251,14 @@ const submitTerminalProfile = terminalProfileForm.handleSubmit((values) => {
             <FormItem>
               <FormLabel>{{ t('terminal.executablePath') }}</FormLabel>
               <FormControl>
-                <div class="path-picker" :aria-invalid="!value">
-                  <span>{{ value || t('common.notSelected') }}</span>
+                <div
+                  class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"
+                  :aria-invalid="!value"
+                >
+                  <span
+                    class="inline-flex h-9 min-w-0 items-center truncate rounded-md border border-input bg-muted px-3 text-sm text-muted-foreground"
+                    >{{ value || t('common.notSelected') }}</span
+                  >
                   <Button type="button" @click="emit('choose-executable')">{{
                     t('common.choose')
                   }}</Button>
@@ -242,7 +268,7 @@ const submitTerminalProfile = terminalProfileForm.handleSubmit((values) => {
             </FormItem>
           </FormField>
         </div>
-        <div class="settings-actions">
+        <div class="flex flex-wrap items-center gap-2">
           <Button variant="default" type="submit">{{ t('terminal.save') }}</Button>
           <Button type="button" @click="emit('close-profile')">{{ t('common.cancel') }}</Button>
         </div>

@@ -8,6 +8,7 @@ import (
 
 	"siwap/internal/domain"
 	"siwap/internal/session"
+	"siwap/internal/terminal"
 )
 
 // TestSanitizeSettingsSection 验证对应功能行为
@@ -36,19 +37,109 @@ func TestParseSettingsTargetSupportsWorktreeCreate(t *testing.T) {
 	}
 }
 
-// TestPositivePanelWidth 验证对应功能行为
-func TestPositivePanelWidth(t *testing.T) {
-	tests := map[int]int{
-		0:   320,
-		-10: 320,
-		120: 260,
-		360: 360,
-		900: 520,
+// TestMainWindowSizeLimits 验证主窗口最大高度为屏幕高度、最大宽度为屏幕宽 1/4
+func TestMainWindowSizeLimits(t *testing.T) {
+	minWidth, maxWidth, minHeight, maxHeight := mainWindowSizeLimits(1920, 1080)
+	if minWidth != 260 || maxWidth != 480 || minHeight != 620 || maxHeight != 1080 {
+		t.Fatalf("1920x1080 limits = %d/%d/%d/%d", minWidth, maxWidth, minHeight, maxHeight)
 	}
-	for input, want := range tests {
-		if got := positivePanelWidth(input); got != want {
-			t.Fatalf("positivePanelWidth(%d) = %d, want %d", input, got, want)
-		}
+	minWidth, maxWidth, minHeight, maxHeight = mainWindowSizeLimits(800, 600)
+	if minWidth != 200 || maxWidth != 200 || minHeight != 600 || maxHeight != 600 {
+		t.Fatalf("800x600 limits = %d/%d/%d/%d", minWidth, maxWidth, minHeight, maxHeight)
+	}
+	minWidth, maxWidth, minHeight, maxHeight = mainWindowSizeLimits(0, 0)
+	if minWidth != 260 || maxWidth != 320 || minHeight != 620 || maxHeight != 900 {
+		t.Fatalf("fallback limits = %d/%d/%d/%d", minWidth, maxWidth, minHeight, maxHeight)
+	}
+}
+
+// TestClampMainWindowWidth 验证宽度被限制在最小值和屏幕 1/4 之间
+func TestClampMainWindowWidth(t *testing.T) {
+	if got := clampMainWindowWidth(0, 260, 480); got != 320 {
+		t.Fatalf("default width = %d", got)
+	}
+	if got := clampMainWindowWidth(900, 260, 480); got != 480 {
+		t.Fatalf("oversize width = %d", got)
+	}
+	if got := clampMainWindowWidth(200, 260, 480); got != 260 {
+		t.Fatalf("undersize width = %d", got)
+	}
+	if got := clampMainWindowWidth(0, 200, 200); got != 200 {
+		t.Fatalf("narrow screen default width = %d", got)
+	}
+}
+
+// TestSidebarWindowGeometryRestoresSavedFrame 验证启动时使用已保存的窗口位置和大小
+func TestSidebarWindowGeometryRestoresSavedFrame(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	app := NewApp()
+	prefs := app.config.Preferences()
+	prefs.WindowX = 120
+	prefs.WindowY = 80
+	prefs.WindowWidth = 300
+	prefs.WindowHeight = 720
+	prefs.WindowPositionSaved = true
+	if _, err := app.config.UpdatePreferences(prefs); err != nil {
+		t.Fatalf("UpdatePreferences: %v", err)
+	}
+	x, y, width, height := app.sidebarWindowGeometry()
+	if x != 120 || y != 80 {
+		t.Fatalf("saved position = %d,%d", x, y)
+	}
+	if width != 300 || height != 720 {
+		t.Fatalf("saved size = %dx%d", width, height)
+	}
+}
+
+// TestShouldRememberMainWindowFrameWaitsForRestore 启动恢复完成前不把默认位置写入配置
+func TestShouldRememberMainWindowFrameWaitsForRestore(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	app := NewApp()
+	if app.shouldRememberMainWindowFrame() {
+		t.Fatal("must not remember frame before restore")
+	}
+	app.windowFrameReady.Store(true)
+	if !app.shouldRememberMainWindowFrame() {
+		t.Fatal("must remember frame after restore")
+	}
+	app.autoHidePeeked.Store(true)
+	if app.shouldRememberMainWindowFrame() {
+		t.Fatal("must not remember peeked auto-hide frame")
+	}
+}
+
+// TestRestoreMainWindowGeometryMarksFrameReadyWithoutWindow 无真实窗口时也要放开记忆，避免测试和无 GUI 路径卡死
+func TestRestoreMainWindowGeometryMarksFrameReadyWithoutWindow(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	app := NewApp()
+	app.restoreMainWindowGeometry()
+	if !app.windowFrameReady.Load() {
+		t.Fatal("restore without window should mark frame ready")
+	}
+}
+
+// TestClampMainWindowHeight 验证高度上限为屏幕最大高度，不强制钉死当前位置
+func TestClampMainWindowHeight(t *testing.T) {
+	if got := clampMainWindowHeight(0, 620, 1080); got != 1080 {
+		t.Fatalf("default height = %d", got)
+	}
+	if got := clampMainWindowHeight(700, 620, 1080); got != 700 {
+		t.Fatalf("saved height should be kept = %d", got)
+	}
+	if got := clampMainWindowHeight(2000, 620, 1080); got != 1080 {
+		t.Fatalf("oversize height = %d", got)
+	}
+}
+
+// TestWailsUsableRectPrefersWorkArea 验证窗口限制使用系统可用区域
+func TestWailsUsableRectPrefersWorkArea(t *testing.T) {
+	got := wailsUsableRect(0, 0, 1920, 1080, 1920, 1080, 0, 25, 1920, 1055)
+	if got.top != 25 || got.height != 1055 || got.width != 1920 {
+		t.Fatalf("usable rect = %+v", got)
+	}
+	fallback := wailsUsableRect(0, 0, 1440, 900, 1440, 900, 0, 0, 0, 0)
+	if fallback.width != 1440 || fallback.height != 900 {
+		t.Fatalf("usable fallback = %+v", fallback)
 	}
 }
 
@@ -79,6 +170,91 @@ func TestCursorAtExactLeftEdge(t *testing.T) {
 				t.Fatalf("cursorAtExactLeftEdge() = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestCursorAtDockEdges 验证左右上三边的贴边判定
+func TestCursorAtDockEdges(t *testing.T) {
+	screen := screenRect{left: 0, top: 0, width: 1920, height: 1080}
+	if !cursorAtDockEdge("left", 0, 100, screen, true) {
+		t.Fatal("left edge should match x=0")
+	}
+	if cursorAtDockEdge("left", 1, 100, screen, true) {
+		t.Fatal("left edge should not match x=1")
+	}
+	if !cursorAtDockEdge("right", 1919, 100, screen, true) {
+		t.Fatal("right edge should match x=width-1")
+	}
+	if cursorAtDockEdge("right", 1918, 100, screen, true) {
+		t.Fatal("right edge should not match inward pixels")
+	}
+	if !cursorAtDockEdge("top", 200, 0, screen, true) {
+		t.Fatal("top edge should match y=0")
+	}
+	if cursorAtDockEdge("top", 200, 1, screen, true) {
+		t.Fatal("top edge should not match y=1")
+	}
+	if cursorAtDockEdge("right", 1919, 100, screen, false) {
+		t.Fatal("right edge without screen data should not match")
+	}
+}
+
+// TestSnappedDockEdge 验证只有贴左或右边缘时才自动隐藏
+func TestSnappedDockEdge(t *testing.T) {
+	screen := screenRect{left: 0, top: 0, width: 1920, height: 1080}
+	if edge, ok := snappedDockEdge(0, 320, screen); !ok || edge != "left" {
+		t.Fatalf("left snap = %q %v", edge, ok)
+	}
+	if edge, ok := snappedDockEdge(1600, 320, screen); !ok || edge != "right" {
+		t.Fatalf("right snap = %q %v", edge, ok)
+	}
+	if edge, ok := snappedDockEdge(400, 480, screen); ok {
+		t.Fatalf("top/center should not snap, got %q", edge)
+	}
+}
+
+// TestPeekWindowLayout 验证收起后窗口仍露出一条
+func TestPeekWindowLayout(t *testing.T) {
+	screen := screenRect{left: 0, top: 0, width: 1920, height: 1080}
+	left := peekWindowLayout("left", 0, 0, 320, 900, 6, screen)
+	if left.x != -314 || left.y != 0 || left.height != 900 {
+		t.Fatalf("left peek layout = %+v", left)
+	}
+	right := peekWindowLayout("right", 1600, 10, 320, 900, 6, screen)
+	if right.x != 1914 || right.y != 10 || right.height != 900 {
+		t.Fatalf("right peek layout = %+v", right)
+	}
+}
+
+// TestCursorInWindow 验证自动隐藏用的窗口内鼠标判定
+func TestCursorInWindow(t *testing.T) {
+	if !cursorInWindow(10, 10, 0, 0, 320, 900, 2) {
+		t.Fatal("cursor inside window should count as over the window")
+	}
+	if cursorInWindow(400, 10, 0, 0, 320, 900, 2) {
+		t.Fatal("cursor outside window should not count as over the window")
+	}
+	if !cursorInWindow(-1, 10, 0, 0, 320, 900, 2) {
+		t.Fatal("cursor within padding should still count as over the window")
+	}
+}
+
+// TestNormalizeAndClampAutoHide 验证自动隐藏配置规范化
+func TestNormalizeAndClampAutoHide(t *testing.T) {
+	if domain.NormalizeAutoHideEdge("RIGHT") != domain.AutoHideEdgeAuto {
+		t.Fatal("unknown edge should fall back to auto")
+	}
+	if domain.NormalizeAutoHideEdge("top") != domain.AutoHideEdgeTop {
+		t.Fatal("top edge should be kept")
+	}
+	if domain.ClampAutoHideDelayMs(0) != domain.DefaultAutoHideDelayMs {
+		t.Fatal("zero delay should use default")
+	}
+	if domain.ClampAutoHideDelayMs(50) != domain.MinAutoHideDelayMs {
+		t.Fatal("tiny delay should clamp to minimum")
+	}
+	if domain.ClampAutoHideDelayMs(9000) != domain.MaxAutoHideDelayMs {
+		t.Fatal("huge delay should clamp to maximum")
 	}
 }
 
@@ -220,6 +396,37 @@ func TestShouldReopenMissingTerminalSkipsUnsupportedAdapters(t *testing.T) {
 	terminalApp := domain.Session{AdapterID: "terminal-app", Ref: domain.TerminalSessionRef{WindowID: "42"}}
 	if !shouldReopenMissingTerminal(terminalApp, "missing") {
 		t.Fatal("missing managed Terminal.app window should reopen")
+	}
+}
+
+// TestFocusSessionSkipsReopenWhileLaunching 启动中的会话不应被当成丢失而再开一个终端
+func TestFocusSessionSkipsReopenWhileLaunching(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	app := NewApp()
+	created := app.sessions.CreateLaunching(session.LaunchRequest{
+		AdapterID: "terminal-app",
+		Title:     "Claude",
+	}, "siwap-launching")
+	result := app.FocusSession(created.ID)
+	if !result.Action.OK || result.Action.Status != "launching" {
+		t.Fatalf("focus launching session = %+v", result)
+	}
+}
+
+// TestPruneClosedTerminalSessionsKeepsFreshSessions 刚启动的会话即使 PID 已退出也不立刻清理
+func TestPruneClosedTerminalSessionsKeepsFreshSessions(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	app := NewApp()
+	created := app.sessions.Create(session.LaunchRequest{
+		AdapterID: "custom-terminal",
+		Title:     "fresh",
+	}, terminal.LaunchResult{
+		PID: 999999999,
+		Ref: domain.TerminalSessionRef{AdapterID: "custom-terminal", PID: 999999999},
+	}, "siwap-fresh")
+	app.pruneClosedTerminalSessions()
+	if _, ok := app.sessions.Get(created.ID); !ok {
+		t.Fatal("fresh session should not be pruned immediately")
 	}
 }
 

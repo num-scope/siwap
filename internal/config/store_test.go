@@ -25,6 +25,44 @@ func TestUpdateHarnessCanDisableAssistant(t *testing.T) {
 	}
 }
 
+// TestDefaultHarnessesIncludeGrokAndPi 验证内置助手包含 Grok 和 Pi
+func TestDefaultHarnessesIncludeGrokAndPi(t *testing.T) {
+	seen := map[string]domain.Harness{}
+	for _, harness := range defaultHarnesses() {
+		seen[harness.ID] = harness
+	}
+	grok, ok := seen["grok"]
+	if !ok || grok.Command != "grok" || !grok.BuiltIn || !grok.Enabled {
+		t.Fatalf("grok harness = %+v", grok)
+	}
+	pi, ok := seen["pi"]
+	if !ok || pi.Command != "pi" || !pi.BuiltIn || !pi.Enabled {
+		t.Fatalf("pi harness = %+v", pi)
+	}
+}
+
+// TestMergeHarnessesAddsNewBuiltIns 旧配置应自动补上新增的内置助手
+func TestMergeHarnessesAddsNewBuiltIns(t *testing.T) {
+	loaded := defaultConfig()
+	withoutNew := make([]domain.Harness, 0, len(loaded.Harnesses))
+	for _, harness := range loaded.Harnesses {
+		if harness.ID == "grok" || harness.ID == "pi" {
+			continue
+		}
+		withoutNew = append(withoutNew, harness)
+	}
+	loaded.Harnesses = withoutNew
+
+	merged := mergeConfig(loaded)
+	seen := map[string]bool{}
+	for _, harness := range merged.Harnesses {
+		seen[harness.ID] = true
+	}
+	if !seen["grok"] || !seen["pi"] {
+		t.Fatalf("merged harnesses missing grok/pi: %#v", seen)
+	}
+}
+
 // TestMergeHarnessesPreservesDisabledState 验证对应功能行为
 func TestMergeHarnessesPreservesDisabledState(t *testing.T) {
 	loaded := defaultConfig()
@@ -60,6 +98,52 @@ func TestDefaultWindowTogglesAreDisabled(t *testing.T) {
 	}
 	if prefs.ShowDockIcon {
 		t.Fatal("ShowDockIcon should be disabled by default")
+	}
+	if prefs.AutoHideEnabled {
+		t.Fatal("AutoHideEnabled should be disabled by default")
+	}
+	if prefs.AutoHideEdge != domain.AutoHideEdgeAuto {
+		t.Fatalf("AutoHideEdge default = %q", prefs.AutoHideEdge)
+	}
+	if prefs.AutoHideDelayMs != domain.DefaultAutoHideDelayMs || prefs.AutoHideRevealDelayMs != domain.DefaultAutoHideRevealDelayMs {
+		t.Fatalf("auto-hide delays default = %d/%d", prefs.AutoHideDelayMs, prefs.AutoHideRevealDelayMs)
+	}
+}
+
+// TestUpdatePreferencesCanEnableAutoHide 验证自动隐藏偏好可保存
+func TestUpdatePreferencesCanEnableAutoHide(t *testing.T) {
+	store := testStore(t)
+	prefs := store.Preferences()
+	prefs.AutoHideEnabled = true
+	prefs.AutoHideEdge = "right"
+	prefs.AutoHideDelayMs = 1500
+	prefs.AutoHideRevealDelayMs = 500
+	updated, err := store.UpdatePreferences(prefs)
+	if err != nil {
+		t.Fatalf("UpdatePreferences returned error: %v", err)
+	}
+	if !updated.AutoHideEnabled || updated.AutoHideEdge != domain.AutoHideEdgeRight {
+		t.Fatalf("auto-hide prefs not preserved: %+v", updated)
+	}
+	if updated.AutoHideDelayMs != 1500 || updated.AutoHideRevealDelayMs != 500 {
+		t.Fatalf("auto-hide delays not preserved: %+v", updated)
+	}
+}
+
+// TestMergePreferencesPreservesAutoHide 验证自动隐藏字段可从旧配置合并
+func TestMergePreferencesPreservesAutoHide(t *testing.T) {
+	loaded := defaultConfig()
+	loaded.Preferences.AutoHideEnabled = true
+	loaded.Preferences.AutoHideEdge = "top"
+	loaded.Preferences.AutoHideDelayMs = 300
+	loaded.Preferences.AutoHideRevealDelayMs = 2000
+
+	merged := mergeConfig(loaded)
+	if !merged.Preferences.AutoHideEnabled || merged.Preferences.AutoHideEdge != "top" {
+		t.Fatalf("auto-hide was not preserved: %+v", merged.Preferences)
+	}
+	if merged.Preferences.AutoHideDelayMs != 300 || merged.Preferences.AutoHideRevealDelayMs != 2000 {
+		t.Fatalf("auto-hide delays were not preserved: %+v", merged.Preferences)
 	}
 }
 

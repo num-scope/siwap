@@ -17,16 +17,21 @@ const { t } = useI18n({ useScope: 'global' })
 </script>
 
 <template>
-  <section class="launcher-section launcher-layout" aria-labelledby="ai-title">
-    <div class="section-heading section-heading-layout">
-      <h2 id="ai-title">AI</h2>
+  <section class="px-6 py-2 pb-3" aria-labelledby="ai-title">
+    <div class="mb-2 flex items-center justify-between gap-2 px-0.5">
+      <h2
+        id="ai-title"
+        class="text-[0.72rem] font-semibold tracking-[0.06em] text-muted-foreground uppercase"
+      >
+        AI
+      </h2>
     </div>
-    <div class="assistant-grid assistant-grid-layout" role="list">
+    <div class="grid grid-cols-[repeat(auto-fill,39px)] justify-start gap-2" role="list">
       <Button
         v-for="harness in enabledHarnesses"
         :key="harness.id"
         variant="ghost"
-        class="assistant-tile"
+        class="size-[39px] p-0 transition-transform hover:-translate-y-px active:translate-y-0 active:scale-95"
         :title="harness.label"
         :aria-label="harness.label"
         :style="{ '--assistant-color': harness.tint }"
@@ -38,7 +43,7 @@ const { t } = useI18n({ useScope: 'global' })
     </div>
     <Button
       v-if="enabledHarnesses.length === 0"
-      class="empty-action"
+      class="mt-2 w-full"
       @click="emit('open-settings-ai')"
       >{{ t('ai.enableAssistants') }}</Button
     >

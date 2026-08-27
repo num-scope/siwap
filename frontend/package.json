@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vp dev",
     "check": "vp check",
+    "check:catalog": "node ./scripts/check-catalog-classes.mjs && node ./scripts/check-assistant-logo-size.mjs",
     "lint": "vp lint",
     "fmt": "vp fmt",
     "build": "vp build",

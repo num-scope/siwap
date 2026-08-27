@@ -190,6 +190,9 @@ func (a *App) FocusSession(id string) domain.SessionActionResult {
 	if !ok {
 		return a.sessionActionResult(domain.ActionResult{OK: false, Status: "missing", Message: "Session not found."})
 	}
+	if s.Status == "launching" {
+		return a.sessionActionResult(domain.ActionResult{OK: true, Status: "launching", Message: "Session is still opening."})
+	}
 	if s.Status == "failed" {
 		action := a.reopenSession(s)
 		return a.sessionActionResult(action)

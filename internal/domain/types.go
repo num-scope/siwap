@@ -43,6 +43,10 @@ type Preferences struct {
 	WindowY                 int      `json:"windowY"`
 	WindowPositionSaved     bool     `json:"windowPositionSaved"`
 	AlwaysOnTop             bool     `json:"alwaysOnTop"`
+	AutoHideEnabled         bool     `json:"autoHideEnabled"`
+	AutoHideEdge            string   `json:"autoHideEdge"`
+	AutoHideDelayMs         int      `json:"autoHideDelayMs"`
+	AutoHideRevealDelayMs   int      `json:"autoHideRevealDelayMs"`
 }
 
 // TerminalProfile 表示用户自定义终端配置

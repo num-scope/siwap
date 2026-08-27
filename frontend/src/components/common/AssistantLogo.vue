@@ -15,13 +15,14 @@ defineProps<{
 
 <template>
   <span
-    class="assistant-logo"
-    :class="[{ 'assistant-mini': mini }, `logo-${assistantLogoKind(harness)}`]"
+    class="grid place-items-center text-[var(--assistant-color,currentColor)] [&_svg]:block [&_svg]:size-full [&_svg]:fill-current"
+    :class="[mini ? 'size-7' : 'size-[26px]', `logo-${assistantLogoKind(harness)}`]"
     :style="{ '--assistant-color': harness.tint }"
     aria-hidden="true"
   >
     <svg
       v-if="assistantLogoPaths(harness).length"
+      class="size-full"
       :viewBox="assistantLogoViewBox(harness)"
       role="img"
     >

@@ -3,6 +3,7 @@ package terminal
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"siwap/internal/domain"
 )
@@ -237,4 +238,94 @@ func TestCloseWithoutPIDRemovesOnly(t *testing.T) {
 // domainSession 构造测试用会话对象
 func domainSession(adapterID string, pid int) domain.Session {
 	return domain.Session{AdapterID: adapterID, PID: pid}
+}
+
+// TestMacTerminalLaunchScriptReusesDefaultWindowOnColdStart 冷启动应复用默认窗口并关掉多余窗口
+func TestMacTerminalLaunchScriptReusesDefaultWindowOnColdStart(t *testing.T) {
+	script := macTerminalLaunchScript("exec /bin/sh /tmp/siwap.sh")
+	for _, want := range []string{
+		`set terminalWasRunning to (exists process "Terminal")`,
+		`set createdTab to do script commandText in window 1`,
+		`close window winIdx saving no`,
+	} {
+		if !strings.Contains(script, want) {
+			t.Fatalf("launch script missing %q", want)
+		}
+	}
+	if !strings.Contains(script, `set createdTab to do script commandText`) {
+		t.Fatal("running Terminal should still open a new window with do script")
+	}
+}
+
+// TestTerminalAppSurfaceAliveUsesWindowAndTab 按窗口和标签判断 Terminal.app 会话是否还在
+func TestTerminalAppSurfaceAliveUsesWindowAndTab(t *testing.T) {
+	session := domain.Session{Ref: domain.TerminalSessionRef{WindowID: "w1", TabID: "t1"}}
+	if terminalAppSurfaceAlive(session, false, nil) {
+		t.Fatal("Terminal.app quit should drop the session")
+	}
+	if terminalAppSurfaceAlive(session, true, nil) {
+		t.Fatal("missing window should drop the session")
+	}
+	if !terminalAppSurfaceAlive(session, true, []terminalAppSurface{{WindowID: "w1", TabID: "t1"}}) {
+		t.Fatal("matching tab should keep the session")
+	}
+	if terminalAppSurfaceAlive(session, true, []terminalAppSurface{{WindowID: "w1", TabID: "other"}}) {
+		t.Fatal("other tab in the same window should drop the session")
+	}
+	windowOnly := domain.Session{Ref: domain.TerminalSessionRef{WindowID: "w1"}}
+	if !terminalAppSurfaceAlive(windowOnly, true, []terminalAppSurface{{WindowID: "w1", TabID: "t1"}}) {
+		t.Fatal("window id without tab id should still match")
+	}
+}
+
+// TestGhosttySurfaceAliveUsesWindowTabAndTerminal 按 Ghostty 窗口/标签/终端判断会话是否还在
+func TestGhosttySurfaceAliveUsesWindowTabAndTerminal(t *testing.T) {
+	session := domain.Session{Ref: domain.TerminalSessionRef{WindowID: "w1", TabID: "t1", TerminalID: "term1"}}
+	if ghosttySurfaceAlive(session, false, nil) {
+		t.Fatal("Ghostty quit should drop the session")
+	}
+	if !ghosttySurfaceAlive(session, true, []ghosttySurface{{WindowID: "w1", TabID: "t1", TerminalID: "term1"}}) {
+		t.Fatal("matching Ghostty terminal should keep the session")
+	}
+	if ghosttySurfaceAlive(session, true, []ghosttySurface{{WindowID: "w1", TabID: "t1", TerminalID: "other"}}) {
+		t.Fatal("other Ghostty terminal should drop the session")
+	}
+}
+
+// TestMissingTrackedSessionIDsSkipsFailedAndFreshSessions 失败会话和刚启动的会话不应被清理
+func TestMissingTrackedSessionIDsSkipsFailedAndFreshSessions(t *testing.T) {
+	now := time.Now()
+	got := NewService().MissingTrackedSessionIDs([]domain.Session{
+		{
+			ID:        "failed",
+			Status:    "failed",
+			AdapterID: "terminal-app",
+			Ref:       domain.TerminalSessionRef{WindowID: "1"},
+			CreatedAt: now.Add(-time.Minute).Format(time.RFC3339),
+		},
+		{
+			ID:        "launching",
+			Status:    "launching",
+			AdapterID: "custom-terminal",
+			PID:       999999999,
+			CreatedAt: now.Add(-time.Minute).Format(time.RFC3339),
+		},
+		{
+			ID:        "fresh",
+			Status:    "launched",
+			AdapterID: "terminal-app",
+			Ref:       domain.TerminalSessionRef{WindowID: "1"},
+			CreatedAt: now.Format(time.RFC3339),
+		},
+		{
+			ID:        "dead-pid",
+			Status:    "launched",
+			AdapterID: "custom-terminal",
+			PID:       999999999,
+			CreatedAt: now.Add(-time.Minute).Format(time.RFC3339),
+		},
+	}, now)
+	if len(got) != 1 || got[0] != "dead-pid" {
+		t.Fatalf("got %#v", got)
+	}
 }

@@ -24,6 +24,32 @@ func (a *App) LaunchSession(req session.LaunchRequest) domain.SessionActionResul
 		env["SIWAP_WORKTREE_PATH"] = prepared.WorktreePath
 	}
 
+	created := a.sessions.CreateLaunching(prepared, sessionEnv)
+	action := domain.ActionResult{OK: true, Status: "launching", Message: "Session launching."}
+	out := a.sessionActionResultWithSession(action, created)
+	a.emit("sessions:updated", out.Sessions)
+	if a.desktop == nil {
+		a.completeSessionLaunch(created.ID, prepared, sessionEnv, env)
+		if current, ok := a.sessions.Get(created.ID); ok {
+			status := current.Status
+			okAction := status != "failed"
+			message := "Session launched."
+			if !okAction {
+				message = current.Error
+			}
+			return a.sessionActionResultWithSession(
+				domain.ActionResult{OK: okAction, Status: status, Message: message},
+				current,
+			)
+		}
+		return a.sessionActionResultWithSession(action, created)
+	}
+	go a.completeSessionLaunch(created.ID, prepared, sessionEnv, env)
+	return out
+}
+
+// completeSessionLaunch 在会话已进入列表后完成终端启动并回写窗口引用
+func (a *App) completeSessionLaunch(id string, prepared session.LaunchRequest, sessionEnv string, env map[string]string) {
 	result, err := a.terminals.LaunchWithProfiles(terminal.LaunchRequest{
 		AdapterID:   prepared.AdapterID,
 		Title:       terminalWindowTitle(sessionEnv),
@@ -33,20 +59,22 @@ func (a *App) LaunchSession(req session.LaunchRequest) domain.SessionActionResul
 		Background:  false,
 	}, a.config.ListTerminalProfiles())
 	if err != nil {
-		created := a.sessions.MarkError(prepared, err, sessionEnv)
-		result := a.sessionActionResultWithSession(
-			domain.ActionResult{OK: false, Status: "failed", Message: err.Error()},
-			created,
-		)
-		a.emit("sessions:updated", result.Sessions)
-		return result
+		if _, ok := a.sessions.UpdateStatus(id, "failed", err.Error()); ok {
+			a.emit("sessions:updated", a.listSessions())
+		}
+		return
 	}
 	result.Ref.ProcessTreePIDs = process.TreePIDs(result.PID)
-	created := a.sessions.Create(prepared, result, sessionEnv)
-	action := domain.ActionResult{OK: true, Status: result.Status, Message: "Session launched."}
-	out := a.sessionActionResultWithSession(action, created)
-	a.emit("sessions:updated", out.Sessions)
-	return out
+	if _, ok := a.sessions.UpdateLaunch(id, result, sessionEnv); !ok {
+		_ = a.terminals.Close(domain.Session{
+			AdapterID:  result.Ref.AdapterID,
+			PID:        result.PID,
+			SessionEnv: sessionEnv,
+			Ref:        result.Ref,
+		})
+		return
+	}
+	a.emit("sessions:updated", a.listSessions())
 }
 
 // reopenSession 使用原始会话信息重新打开终端

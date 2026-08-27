@@ -265,6 +265,10 @@ func (s *Service) launchDarwinGhostty(req LaunchRequest) (LaunchResult, error) {
 	script := fmt.Sprintf(`
 %s
 
+tell application "System Events"
+	set ghosttyWasRunning to (exists process "Ghostty")
+end tell
+
 tell application "Ghostty"
 	set existingWindowIds to {}
 	try
@@ -322,6 +326,33 @@ tell application "Ghostty"
 	select tab targetTab
 	focus targetTerm
 
+	if not ghosttyWasRunning then
+		set keepId to id of targetWin as text
+		set extraIds to {}
+		set winCountClose to 0
+		try
+			set winCountClose to count of windows
+		end try
+		repeat with winIdx from 1 to winCountClose
+			try
+				set extraId to id of window winIdx as text
+				if extraId is not keepId then set end of extraIds to extraId
+			end try
+		end repeat
+		repeat with extraId in extraIds
+			set extraIdText to extraId as text
+			set winCountNow to count of windows
+			repeat with winIdx from winCountNow to 1 by -1
+				try
+					if (id of window winIdx as text) is extraIdText then
+						close window winIdx
+						exit repeat
+					end if
+				end try
+			end repeat
+		end repeat
+	end if
+
 	set output to "{"
 	set output to output & "\"windowId\":" & my jsonString(id of targetWin)
 	set output to output & ",\"tabId\":" & my jsonString(id of targetTab)
@@ -367,22 +398,62 @@ func (s *Service) launchMacTerminal(req LaunchRequest) (LaunchResult, error) {
 		return LaunchResult{}, errors.New("macOS Terminal.app adapter is only available on macOS")
 	}
 	command := terminalStartupCommand(req)
-	script := fmt.Sprintf(`
+	out, err := runAppleScriptOutput(macTerminalLaunchScript(command))
+	if err != nil {
+		return LaunchResult{}, err
+	}
+	var surface terminalAppSurface
+	if err := json.Unmarshal([]byte(out), &surface); err != nil {
+		return LaunchResult{}, err
+	}
+	result := launchResult(req, "terminal-app", darwinProcessPID("Terminal"), "launched", "Launched with macOS Terminal AppleScript.", true, true)
+	result.Ref.WindowID = surface.WindowID
+	result.Ref.TabID = surface.TabID
+	result.Ref.IdentityStrategy = "terminal.app window id + session title"
+	return result, nil
+}
+
+// macTerminalLaunchScript 生成 Terminal.app 启动脚本
+// 冷启动时复用系统默认窗口，并关掉多出来的空白窗口
+func macTerminalLaunchScript(command string) string {
+	return fmt.Sprintf(`
 %s
 
-tell application "Terminal"
-	set existingWindowIds to {}
-	try
-		set winCountBefore to count of windows
-		repeat with winIdx from 1 to winCountBefore
-			try
-				copy (id of (window winIdx) as text) to end of existingWindowIds
-			end try
-		end repeat
-	end try
+tell application "System Events"
+	set terminalWasRunning to (exists process "Terminal")
+end tell
 
-	set createdTab to do script %s
+tell application "Terminal"
+	set commandText to %s
+	set existingWindowIds to {}
+	set createdTab to missing value
+
+	if terminalWasRunning then
+		try
+			set winCountBefore to count of windows
+			repeat with winIdx from 1 to winCountBefore
+				try
+					copy (id of (window winIdx) as text) to end of existingWindowIds
+				end try
+			end repeat
+		end try
+		set createdTab to do script commandText
+	else
+		repeat 40 times
+			try
+				if (count of windows) > 0 then exit repeat
+			end try
+			delay 0.05
+		end repeat
+		if (count of windows) is 0 then error "Siwap could not find the default Terminal window."
+		set createdTab to do script commandText in window 1
+	end if
 	activate
+
+	set createdTabId to ""
+	try
+		set createdTabId to id of createdTab as text
+	end try
 
 	set targetWin to missing value
 	repeat 30 times
@@ -391,11 +462,30 @@ tell application "Terminal"
 			repeat with winIdx from 1 to winCountAfter
 				try
 					set winRef to window winIdx
-					set winId to id of winRef as text
-					if existingWindowIds does not contain winId then
-						set targetWin to winRef
+					if createdTabId is not "" then
+						set tabCount to 0
+						try
+							set tabCount to count of tabs of winRef
+						end try
+						repeat with tabIdx from 1 to tabCount
+							try
+								if (id of (tab tabIdx of winRef) as text) is createdTabId then
+									set targetWin to winRef
+									exit repeat
+								end if
+							end try
+						end repeat
+					else if not terminalWasRunning then
+						set targetWin to window 1
 						exit repeat
+					else
+						set winId to id of winRef as text
+						if existingWindowIds does not contain winId then
+							set targetWin to winRef
+							exit repeat
+						end if
 					end if
+					if targetWin is not missing value then exit repeat
 				end try
 			end repeat
 		end try
@@ -410,11 +500,37 @@ tell application "Terminal"
 	end if
 	if targetWin is missing value then error "Siwap could not verify the newly created Terminal window."
 
-	set targetTabId to ""
-	try
-		set targetTabId to id of createdTab as text
-	end try
+	if not terminalWasRunning then
+		set keepId to id of targetWin as text
+		set extraIds to {}
+		set winCountClose to 0
+		try
+			set winCountClose to count of windows
+		end try
+		repeat with winIdx from 1 to winCountClose
+			try
+				set extraId to id of window winIdx as text
+				if extraId is not keepId then set end of extraIds to extraId
+			end try
+		end repeat
+		repeat with extraId in extraIds
+			set extraIdText to extraId as text
+			set winCountNow to count of windows
+			repeat with winIdx from winCountNow to 1 by -1
+				try
+					if (id of window winIdx as text) is extraIdText then
+						close window winIdx saving no
+						exit repeat
+					end if
+				end try
+			end repeat
+		end repeat
+		try
+			set targetWin to window 1
+		end try
+	end if
 
+	set targetTabId to createdTabId
 	set output to "{"
 	set output to output & "\"windowId\":" & my jsonString(id of targetWin)
 	set output to output & ",\"tabId\":" & my jsonString(targetTabId)
@@ -422,19 +538,6 @@ tell application "Terminal"
 	set output to output & "}"
 	return output
 end tell`, appleScriptJSONHandlers, strconv.Quote(command))
-	out, err := runAppleScriptOutput(script)
-	if err != nil {
-		return LaunchResult{}, err
-	}
-	var surface terminalAppSurface
-	if err := json.Unmarshal([]byte(out), &surface); err != nil {
-		return LaunchResult{}, err
-	}
-	result := launchResult(req, "terminal-app", darwinProcessPID("Terminal"), "launched", "Launched with macOS Terminal AppleScript.", true, true)
-	result.Ref.WindowID = surface.WindowID
-	result.Ref.TabID = surface.TabID
-	result.Ref.IdentityStrategy = "terminal.app window id + session title"
-	return result, nil
 }
 
 // launchWindowsTerminal 使用 Windows Terminal 启动会话
@@ -1334,6 +1437,236 @@ tell application "System Events"
 	end if
 end tell`, strconv.Quote(processName), strconv.Quote(processName))
 	_, _ = runAppleScriptOutput(script)
+}
+
+const sessionSurfaceGrace = 2 * time.Second
+
+// MissingTrackedSessionIDs 返回终端窗口或进程已消失、应从应用内移除的会话 ID
+func (s *Service) MissingTrackedSessionIDs(sessions []domain.Session, now time.Time) []string {
+	var terminalSessions []domain.Session
+	var ghosttySessions []domain.Session
+	var pidSessions []domain.Session
+	for _, session := range sessions {
+		if session.Status == "failed" || session.Status == "launching" || sessionWithinGrace(session, now) {
+			continue
+		}
+		switch session.AdapterID {
+		case "terminal-app":
+			if runtime.GOOS == "darwin" && session.Ref.WindowID != "" {
+				terminalSessions = append(terminalSessions, session)
+			}
+		case "ghostty":
+			if runtime.GOOS == "darwin" && session.Ref.WindowID != "" {
+				ghosttySessions = append(ghosttySessions, session)
+			}
+		default:
+			if session.PID > 0 {
+				pidSessions = append(pidSessions, session)
+			}
+		}
+	}
+
+	missing := make([]string, 0)
+	if len(terminalSessions) > 0 {
+		running := darwinProcessExists("Terminal")
+		var surfaces []terminalAppSurface
+		if running {
+			listed, err := listDarwinTerminalAppSurfaces()
+			if err == nil {
+				surfaces = listed
+			} else {
+				terminalSessions = nil
+			}
+		}
+		for _, session := range terminalSessions {
+			if !terminalAppSurfaceAlive(session, running, surfaces) {
+				missing = append(missing, session.ID)
+			}
+		}
+	}
+	if len(ghosttySessions) > 0 {
+		running := darwinProcessExists("Ghostty")
+		var surfaces []ghosttySurface
+		if running {
+			listed, err := listDarwinGhosttySurfaces()
+			if err == nil {
+				surfaces = listed
+			} else {
+				ghosttySessions = nil
+			}
+		}
+		for _, session := range ghosttySessions {
+			if !ghosttySurfaceAlive(session, running, surfaces) {
+				missing = append(missing, session.ID)
+			}
+		}
+	}
+	for _, session := range pidSessions {
+		if !IsProcessAlive(session.PID) {
+			missing = append(missing, session.ID)
+		}
+	}
+	return missing
+}
+
+func sessionWithinGrace(session domain.Session, now time.Time) bool {
+	created, err := time.Parse(time.RFC3339, session.CreatedAt)
+	if err != nil {
+		return false
+	}
+	return now.Sub(created) < sessionSurfaceGrace
+}
+
+func terminalAppSurfaceAlive(session domain.Session, running bool, surfaces []terminalAppSurface) bool {
+	if !running {
+		return false
+	}
+	for _, surface := range surfaces {
+		if surface.WindowID != session.Ref.WindowID {
+			continue
+		}
+		if session.Ref.TabID == "" || surface.TabID == session.Ref.TabID {
+			return true
+		}
+	}
+	return false
+}
+
+func ghosttySurfaceAlive(session domain.Session, running bool, surfaces []ghosttySurface) bool {
+	if !running {
+		return false
+	}
+	for _, surface := range surfaces {
+		if surface.WindowID != session.Ref.WindowID {
+			continue
+		}
+		if session.Ref.TabID != "" && surface.TabID != session.Ref.TabID {
+			continue
+		}
+		if session.Ref.TerminalID != "" && surface.TerminalID != session.Ref.TerminalID {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+func listDarwinTerminalAppSurfaces() ([]terminalAppSurface, error) {
+	script := fmt.Sprintf(`
+%s
+tell application "Terminal"
+	set output to "["
+	set firstItem to true
+	set winCount to 0
+	try
+		set winCount to count of windows
+	end try
+	repeat with winIdx from 1 to winCount
+		try
+			set winRef to window winIdx
+			set winId to id of winRef as text
+			set tabCount to 0
+			try
+				set tabCount to count of tabs of winRef
+			end try
+			repeat with tabIdx from 1 to tabCount
+				try
+					if firstItem then
+						set firstItem to false
+					else
+						set output to output & ","
+					end if
+					set output to output & "{"
+					set output to output & "\"windowId\":" & my jsonString(winId)
+					set output to output & ",\"tabId\":" & my jsonString(id of tab tabIdx of winRef as text)
+					set output to output & "}"
+				end try
+			end repeat
+		end try
+	end repeat
+	set output to output & "]"
+	return output
+end tell`, appleScriptJSONHandlers)
+	out, err := runAppleScriptOutput(script)
+	if err != nil {
+		return nil, err
+	}
+	var surfaces []terminalAppSurface
+	if err := json.Unmarshal([]byte(out), &surfaces); err != nil {
+		return nil, err
+	}
+	return surfaces, nil
+}
+
+func listDarwinGhosttySurfaces() ([]ghosttySurface, error) {
+	script := fmt.Sprintf(`
+%s
+tell application "Ghostty"
+	set output to "["
+	set firstItem to true
+	set winCount to 0
+	try
+		set winCount to count of windows
+	end try
+	repeat with winIdx from 1 to winCount
+		try
+			set winRef to window winIdx
+			set winId to id of winRef as text
+			set tabCount to 0
+			try
+				set tabCount to count of tabs of winRef
+			end try
+			repeat with tabIdx from 1 to tabCount
+				try
+					set tabRef to tab tabIdx of winRef
+					set tabId to id of tabRef as text
+					set termCount to 0
+					try
+						set termCount to count of terminals of tabRef
+					end try
+					if termCount is 0 then
+						if firstItem then
+							set firstItem to false
+						else
+							set output to output & ","
+						end if
+						set output to output & "{"
+						set output to output & "\"windowId\":" & my jsonString(winId)
+						set output to output & ",\"tabId\":" & my jsonString(tabId)
+						set output to output & ",\"terminalId\":" & my jsonString("")
+						set output to output & "}"
+					else
+						repeat with termIdx from 1 to termCount
+							try
+								if firstItem then
+									set firstItem to false
+								else
+									set output to output & ","
+								end if
+								set output to output & "{"
+								set output to output & "\"windowId\":" & my jsonString(winId)
+								set output to output & ",\"tabId\":" & my jsonString(tabId)
+								set output to output & ",\"terminalId\":" & my jsonString(id of terminal termIdx of tabRef as text)
+								set output to output & "}"
+							end try
+						end repeat
+					end if
+				end try
+			end repeat
+		end try
+	end repeat
+	set output to output & "]"
+	return output
+end tell`, appleScriptJSONHandlers)
+	out, err := runAppleScriptOutput(script)
+	if err != nil {
+		return nil, err
+	}
+	var surfaces []ghosttySurface
+	if err := json.Unmarshal([]byte(out), &surfaces); err != nil {
+		return nil, err
+	}
+	return surfaces, nil
 }
 
 // IsProcessAlive 判断进程是否仍在运行

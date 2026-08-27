@@ -89,6 +89,39 @@ func (s *Service) Create(req LaunchRequest, result terminal.LaunchResult, sessio
 	return created
 }
 
+// CreateLaunching 在终端窗口出现前先写入会话，让列表立刻能显示
+func (s *Service) CreateLaunching(req LaunchRequest, sessionEnv string) domain.Session {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.counter++
+	now := time.Now().Format(time.RFC3339)
+	title := req.Title
+	if title == "" {
+		title = fmt.Sprintf("%s session %d", req.HarnessID, s.counter)
+	}
+	created := domain.Session{
+		ID:           fmt.Sprintf("session-%d", s.counter),
+		HarnessID:    req.HarnessID,
+		ProjectID:    req.ProjectID,
+		AdapterID:    req.AdapterID,
+		Title:        title,
+		Command:      req.Command,
+		WorkingDir:   req.WorkingDir,
+		WorktreePath: req.WorktreePath,
+		Status:       "launching",
+		CreatedAt:    now,
+		UpdatedAt:    now,
+		SessionEnv:   sessionEnv,
+		LaunchMode:   "foreground",
+		Ref: domain.TerminalSessionRef{
+			AdapterID: req.AdapterID,
+			Title:     title,
+		},
+	}
+	s.sessions = append([]domain.Session{created}, s.sessions...)
+	return created
+}
+
 // MarkError 创建失败状态的会话记录，便于前端展示错误
 func (s *Service) MarkError(req LaunchRequest, err error, sessionEnv string) domain.Session {
 	s.mu.Lock()

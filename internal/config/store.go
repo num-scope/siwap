@@ -117,6 +117,10 @@ func (s *Store) UpdatePreferences(next domain.Preferences) (domain.Preferences, 
 	prefs.WindowY = next.WindowY
 	prefs.WindowPositionSaved = next.WindowPositionSaved
 	prefs.AlwaysOnTop = next.AlwaysOnTop
+	prefs.AutoHideEnabled = next.AutoHideEnabled
+	prefs.AutoHideEdge = domain.NormalizeAutoHideEdge(next.AutoHideEdge)
+	prefs.AutoHideDelayMs = domain.ClampAutoHideDelayMs(next.AutoHideDelayMs)
+	prefs.AutoHideRevealDelayMs = domain.ClampAutoHideDelayMs(next.AutoHideRevealDelayMs)
 	s.config.Preferences = prefs
 	return clonePreferences(prefs), s.saveLocked()
 }
@@ -608,6 +612,10 @@ func defaultConfig() domain.AppConfig {
 			WindowWidth:             320,
 			WindowHeight:            900,
 			AlwaysOnTop:             false,
+			AutoHideEnabled:         false,
+			AutoHideEdge:            domain.AutoHideEdgeAuto,
+			AutoHideDelayMs:         domain.DefaultAutoHideDelayMs,
+			AutoHideRevealDelayMs:   domain.DefaultAutoHideRevealDelayMs,
 		},
 	}
 }
@@ -644,6 +652,26 @@ func defaultHarnesses() []domain.Harness {
 			Icon:       "opencode",
 			IconSource: "builtin",
 			Tint:       "#8CE99A",
+		},
+		{
+			ID:         "grok",
+			Label:      "Grok",
+			Command:    "grok",
+			Enabled:    true,
+			BuiltIn:    true,
+			Icon:       "grok",
+			IconSource: "builtin",
+			Tint:       "#C9CDD3",
+		},
+		{
+			ID:         "pi",
+			Label:      "Pi",
+			Command:    "pi",
+			Enabled:    true,
+			BuiltIn:    true,
+			Icon:       "pi",
+			IconSource: "builtin",
+			Tint:       "#FB7185",
 		},
 	}
 }
@@ -704,6 +732,10 @@ func mergePreferences(base domain.Preferences, loaded domain.Preferences) domain
 	base.WindowY = loaded.WindowY
 	base.WindowPositionSaved = loaded.WindowPositionSaved
 	base.AlwaysOnTop = loaded.AlwaysOnTop
+	base.AutoHideEnabled = loaded.AutoHideEnabled
+	base.AutoHideEdge = domain.NormalizeAutoHideEdge(firstNonEmpty(loaded.AutoHideEdge, base.AutoHideEdge))
+	base.AutoHideDelayMs = domain.ClampAutoHideDelayMs(positiveOr(loaded.AutoHideDelayMs, base.AutoHideDelayMs))
+	base.AutoHideRevealDelayMs = domain.ClampAutoHideDelayMs(positiveOr(loaded.AutoHideRevealDelayMs, base.AutoHideRevealDelayMs))
 	return base
 }
 

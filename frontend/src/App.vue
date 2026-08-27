@@ -483,8 +483,8 @@ onBeforeUnmount(() => {
 
 <template>
   <main
-    class="app-shell app-frame"
-    :class="{ 'settings-window-host': isSettingsWindow, 'settings-frame': isSettingsWindow }"
+    class="grid h-dvh w-screen overflow-hidden"
+    :class="isSettingsWindow ? 'grid-rows-1' : 'grid-rows-[auto_auto_minmax(0,1fr)]'"
     :data-appearance="preferences.appearance"
     :data-resolved-appearance="resolvedAppearance"
   >

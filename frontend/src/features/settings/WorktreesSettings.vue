@@ -115,10 +115,10 @@ const submitWorktree = worktreeForm.handleSubmit((values) => {
 </script>
 
 <template>
-  <section class="settings-page settings-page-layout">
+  <section class="grid max-w-[720px] gap-8">
     <template v-if="!worktreeCreateOpen">
-      <div class="form-grid">
-        <div class="field-label">
+      <div class="grid gap-3">
+        <div class="grid gap-1.5 text-sm font-medium text-muted-foreground">
           {{ t('nav.projects') }}
           <Select
             :model-value="settingsWorktreeProjectId || '__all'"
@@ -139,22 +139,30 @@ const submitWorktree = worktreeForm.handleSubmit((values) => {
           </Select>
         </div>
       </div>
-      <div class="settings-actions">
+      <div class="flex flex-wrap items-center gap-2">
         <Button variant="default" :disabled="!canCreateWorktree" @click="emit('open-create')">{{
           t('worktree.create')
         }}</Button>
       </div>
-      <div class="native-list">
+      <div class="grid gap-2">
         <article
           v-for="item in filteredWorktrees"
           :key="item.id"
-          :class="['native-row transition-all', isDefaultWorktree(item) ? 'is-default' : '']"
+          :class="[
+            'grid grid-cols-1 items-center gap-3 rounded-lg border border-border bg-card px-6 py-3 text-card-foreground transition-all hover:bg-accent/60 sm:grid-cols-[minmax(0,1fr)_auto]',
+            isDefaultWorktree(item) ? 'border-primary/70 bg-primary/10' : '',
+          ]"
         >
-          <div>
-            <strong>{{ item.branch || 'detached' }}</strong>
-            <small>{{ item.path }}</small>
+          <div class="min-w-0">
+            <strong class="block min-w-0 truncate font-semibold tracking-tight">{{
+              item.branch || 'detached'
+            }}</strong>
+            <small
+              class="mt-0.5 block min-w-0 truncate text-xs leading-snug text-muted-foreground"
+              >{{ item.path }}</small
+            >
           </div>
-          <div class="row-actions row-actions-layout">
+          <div class="flex flex-wrap items-center justify-start gap-1.5 sm:justify-end">
             <Button v-if="canSetDefaultWorktree(item)" @click="setDefaultWorktree(item)">{{
               t('worktree.setDefault')
             }}</Button>
@@ -166,14 +174,17 @@ const submitWorktree = worktreeForm.handleSubmit((values) => {
             >
           </div>
         </article>
-        <p v-if="filteredWorktrees.length === 0" class="settings-empty">
+        <p
+          v-if="filteredWorktrees.length === 0"
+          class="px-4 py-4 text-center text-sm leading-relaxed text-muted-foreground"
+        >
           {{ t('worktree.empty') }}
         </p>
       </div>
     </template>
     <template v-else>
-      <form class="settings-form" @submit.prevent="submitWorktree">
-        <div class="form-grid worktree-create-form">
+      <form class="grid gap-3.5" @submit.prevent="submitWorktree">
+        <div class="grid max-w-[520px] gap-3">
           <FormField v-slot="{ value, handleChange, handleBlur }" name="branch">
             <FormItem>
               <FormLabel>{{ t('worktree.newBranchName') }}</FormLabel>
@@ -238,7 +249,7 @@ const submitWorktree = worktreeForm.handleSubmit((values) => {
             </FormItem>
           </FormField>
         </div>
-        <div class="settings-actions">
+        <div class="flex flex-wrap items-center gap-2">
           <Button variant="default" :disabled="!canCreateWorktree" type="submit">{{
             t('common.create')
           }}</Button>

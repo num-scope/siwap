@@ -96,29 +96,43 @@ function requestClearAll() {
 </script>
 
 <template>
-  <section class="session-section session-layout" aria-labelledby="sessions-title">
-    <div class="section-heading section-heading-layout session-heading-layout">
-      <h2 id="sessions-title">{{ t('nav.sessions') }}</h2>
+  <section
+    class="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] pt-2"
+    aria-labelledby="sessions-title"
+  >
+    <div class="mb-2 flex items-center justify-between gap-2 px-6">
+      <h2
+        id="sessions-title"
+        class="text-[0.72rem] font-semibold tracking-[0.06em] text-muted-foreground uppercase"
+      >
+        {{ t('nav.sessions') }}
+      </h2>
     </div>
     <div
-      class="session-list session-list-layout"
+      class="grid min-h-0 content-start gap-2.5 overflow-y-auto px-4 pt-0.5 pb-3"
       role="listbox"
       :aria-label="t('session.currentSessions')"
     >
       <div
         v-for="group in sessionGroups"
         :key="group.id"
-        class="session-project-group"
+        class="grid min-w-0 content-start gap-1.5"
         role="group"
         :aria-label="group.label || t('session.currentSessions')"
       >
-        <div v-if="group.showLabel" class="session-project-title">
+        <div
+          v-if="group.showLabel"
+          class="min-w-0 truncate px-2 text-[0.72rem] font-semibold tracking-[0.06em] text-muted-foreground"
+        >
           {{ group.label }}
         </div>
         <ContextMenu v-for="session in group.sessions" :key="session.id">
           <ContextMenuTrigger as-child>
             <div
-              :class="['session-row', session.id === selectedSessionId ? 'selected' : '']"
+              :class="[
+                'relative grid min-h-[62px] w-full cursor-pointer grid-cols-[minmax(0,1fr)] items-center rounded-lg border border-border/70 bg-card px-3 py-2 text-card-foreground outline-none transition-colors hover:border-ring/50 hover:bg-accent focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40',
+                session.id === selectedSessionId ? 'border-primary/60 bg-primary/10' : '',
+              ]"
               role="option"
               tabindex="0"
               :aria-label="sessionA11yLabel(session, group.label)"
@@ -127,11 +141,15 @@ function requestClearAll() {
               @keydown.enter="emit('focus', session.id)"
               @keydown.space.prevent="emit('focus', session.id)"
             >
-              <span class="session-main">
-                <span class="session-title-line">
-                  <strong>{{ harnessName(session.harnessId) }}</strong>
+              <span class="grid min-w-0 gap-0.5 text-left">
+                <span class="flex min-w-0 items-center gap-1.5">
+                  <strong class="min-w-0 truncate font-semibold tracking-tight">{{
+                    harnessName(session.harnessId)
+                  }}</strong>
                 </span>
-                <small>{{ sessionMeta(session) }}</small>
+                <small class="min-w-0 truncate text-xs leading-snug text-muted-foreground">{{
+                  sessionMeta(session)
+                }}</small>
               </span>
             </div>
           </ContextMenuTrigger>
@@ -150,10 +168,20 @@ function requestClearAll() {
           </ContextMenuContent>
         </ContextMenu>
       </div>
-      <div v-if="sessions.length === 0" class="session-empty-card" role="status">
-        <span aria-hidden="true">⌁</span>
-        <strong>{{ t('session.emptyTitle') }}</strong>
-        <p>{{ t('session.emptyMain') }}</p>
+      <div
+        v-if="sessions.length === 0"
+        class="grid min-h-[130px] content-center place-items-center gap-1.5 rounded-xl border border-dashed border-border bg-card/90 px-5 py-5 text-center text-muted-foreground"
+        role="status"
+      >
+        <span
+          class="grid size-9 place-items-center rounded-full bg-foreground/10 text-lg text-foreground"
+          aria-hidden="true"
+          >⌁</span
+        >
+        <strong class="font-semibold tracking-tight text-foreground">{{
+          t('session.emptyTitle')
+        }}</strong>
+        <p class="max-w-[210px] text-sm leading-snug">{{ t('session.emptyMain') }}</p>
       </div>
     </div>
   </section>

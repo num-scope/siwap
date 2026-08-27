@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { QuestionMarkCircledIcon } from '@radix-icons/vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
@@ -10,6 +11,7 @@ import {
   SelectValue,
 } from '../../components/ui/select'
 import { Switch } from '../../components/ui/switch'
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip'
 import type { Preferences } from '../../domain/types'
 
 defineProps<{
@@ -25,6 +27,18 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n({ useScope: 'global' })
+
+const autoHideDelayOptions = [300, 500, 800, 1000, 1500, 2000]
+
+function delayOptions(current: number) {
+  if (autoHideDelayOptions.includes(current)) return autoHideDelayOptions
+  return [...autoHideDelayOptions, current].sort((a, b) => a - b)
+}
+
+function formatDelay(ms: number) {
+  const seconds = ms / 1000
+  return Number.isInteger(seconds) ? `${seconds}s` : `${seconds}s`
+}
 
 function changeStringPreference(key: keyof Preferences, event: Event) {
   emit('change-preference', key, (event.target as HTMLInputElement | HTMLSelectElement).value)
@@ -66,9 +80,9 @@ function normalizeShortcutKey(code: string, key: string) {
 </script>
 
 <template>
-  <section class="settings-page settings-page-layout">
-    <div class="form-grid two">
-      <label class="field-label"
+  <section class="grid max-w-[720px] gap-8">
+    <div class="grid gap-3 sm:grid-cols-2">
+      <label class="grid gap-1.5 text-sm font-medium text-muted-foreground"
         >{{ t('settings.language') }}
         <Select
           :model-value="preferences.language"
@@ -81,7 +95,7 @@ function normalizeShortcutKey(code: string, key: string) {
           </SelectContent>
         </Select>
       </label>
-      <label class="field-label"
+      <label class="grid gap-1.5 text-sm font-medium text-muted-foreground"
         >{{ t('settings.appearance') }}
         <Select
           :model-value="preferences.appearance"
@@ -95,7 +109,7 @@ function normalizeShortcutKey(code: string, key: string) {
           </SelectContent>
         </Select>
       </label>
-      <label class="field-label"
+      <label class="grid gap-1.5 text-sm font-medium text-muted-foreground"
         >{{ t('settings.summonShortcut') }}
         <Input
           :value="preferences.globalShortcut"
@@ -105,23 +119,84 @@ function normalizeShortcutKey(code: string, key: string) {
         />
       </label>
     </div>
-    <div class="toggle-list">
-      <label
+    <div class="flex flex-col gap-3 py-1">
+      <label class="inline-flex cursor-pointer items-center gap-2.5 text-base"
         ><Switch
           :model-value="preferences.alwaysOnTop"
           @update:model-value="emit('toggle-always-on-top')"
         />
         {{ t('settings.alwaysOnTop') }}</label
       >
-      <label v-if="platform === 'darwin'"
+      <label
+        v-if="platform === 'darwin'"
+        class="inline-flex cursor-pointer items-center gap-2.5 text-base"
         ><Switch
           :model-value="preferences.showDockIcon"
           @update:model-value="emit('change-preference', 'showDockIcon', $event)"
         />
         {{ t('settings.showDockIcon') }}</label
       >
+      <div class="inline-flex items-center gap-1.5">
+        <label class="inline-flex cursor-pointer items-center gap-2.5 text-base"
+          ><Switch
+            :model-value="preferences.autoHideEnabled"
+            @update:model-value="emit('change-preference', 'autoHideEnabled', $event)"
+          />
+          {{ t('settings.autoHide') }}</label
+        >
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <button
+              type="button"
+              class="inline-flex size-4 items-center justify-center text-muted-foreground"
+              :aria-label="t('settings.autoHideHint')"
+            >
+              <QuestionMarkCircledIcon class="size-3.5" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent class="max-w-xs">{{ t('settings.autoHideHint') }}</TooltipContent>
+        </Tooltip>
+      </div>
     </div>
-    <div class="settings-actions">
+    <div v-if="preferences.autoHideEnabled" class="grid gap-3 sm:grid-cols-2">
+      <label class="grid gap-1.5 text-sm font-medium text-muted-foreground"
+        >{{ t('settings.autoHideDelay') }}
+        <Select
+          :model-value="String(preferences.autoHideDelayMs)"
+          @update:model-value="emit('change-preference', 'autoHideDelayMs', Number($event))"
+        >
+          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem
+              v-for="ms in delayOptions(preferences.autoHideDelayMs)"
+              :key="ms"
+              :value="String(ms)"
+            >
+              {{ formatDelay(ms) }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </label>
+      <label class="grid gap-1.5 text-sm font-medium text-muted-foreground"
+        >{{ t('settings.autoHideRevealDelay') }}
+        <Select
+          :model-value="String(preferences.autoHideRevealDelayMs)"
+          @update:model-value="emit('change-preference', 'autoHideRevealDelayMs', Number($event))"
+        >
+          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem
+              v-for="ms in delayOptions(preferences.autoHideRevealDelayMs)"
+              :key="ms"
+              :value="String(ms)"
+            >
+              {{ formatDelay(ms) }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </label>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
       <Button @click="emit('reset-window')">{{ t('settings.resetWindowPosition') }}</Button>
       <Button @click="emit('reset-preferences')">{{ t('settings.restoreDefaults') }}</Button>
     </div>

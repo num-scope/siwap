@@ -26,29 +26,34 @@ const resetSidebarWindowFlag = "--reset-sidebar-window"
 
 // App 聚合桌面窗口、配置、项目、终端和会话服务
 type App struct {
-	ctx            context.Context
-	cancel         context.CancelFunc
-	focusSerial    atomic.Int64
-	config         *config.Store
-	harnesses      *harness.Service
-	projects       *project.Service
-	terminals      *terminal.Service
-	sessions       *session.Service
-	worktrees      *worktree.Service
-	settingsTab    string
-	windowMu       sync.Mutex
-	desktop        *application.App
-	dockService    *dock.DockService
-	mainWindow     application.Window
-	settingsWindow application.Window
-	statusItem     *application.SystemTray
-	hotkeyMu       sync.Mutex
-	hotkey         *hotkey.Hotkey
-	hotkeyStop     chan struct{}
-	hotkeyShortcut string
-	windowActionMu sync.Mutex
-	edgeMu         sync.Mutex
-	edgeStop       chan struct{}
+	ctx              context.Context
+	cancel           context.CancelFunc
+	focusSerial      atomic.Int64
+	config           *config.Store
+	harnesses        *harness.Service
+	projects         *project.Service
+	terminals        *terminal.Service
+	sessions         *session.Service
+	worktrees        *worktree.Service
+	settingsTab      string
+	windowMu         sync.Mutex
+	desktop          *application.App
+	dockService      *dock.DockService
+	mainWindow       application.Window
+	settingsWindow   application.Window
+	statusItem       *application.SystemTray
+	hotkeyMu         sync.Mutex
+	hotkey           *hotkey.Hotkey
+	hotkeyStop       chan struct{}
+	hotkeyShortcut   string
+	windowActionMu   sync.Mutex
+	edgeMu           sync.Mutex
+	edgeStop         chan struct{}
+	sessionWatchMu   sync.Mutex
+	sessionWatchStop chan struct{}
+	autoHideFrozen   atomic.Bool
+	autoHidePeeked   atomic.Bool
+	windowFrameReady atomic.Bool
 }
 
 // NewApp 创建桌面应用服务实例
@@ -92,7 +97,9 @@ func (a *App) ServiceShutdown() error {
 		a.cancel()
 	}
 	a.stopEdgeRevealWatcher()
+	a.stopSessionWatcher()
 	a.unregisterShortcut()
+	a.rememberMainWindowSize()
 	_ = a.config.Flush()
 	return nil
 }

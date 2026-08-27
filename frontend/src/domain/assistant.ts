@@ -1,5 +1,5 @@
 import type { Harness } from './types'
-export type AssistantLogoKind = 'claude' | 'codex' | 'opencode' | 'custom'
+export type AssistantLogoKind = 'claude' | 'codex' | 'opencode' | 'grok' | 'pi' | 'custom'
 export type NativeLogoPath = {
   d: string
   fill?: string
@@ -41,12 +41,30 @@ export const nativeAssistantLogos: Record<
       },
     ],
   },
+  grok: {
+    viewBox: '0 0 24 24',
+    paths: [
+      {
+        d: 'M12 1.8 13.72 9.4 21.2 12 13.72 14.6 12 22.2 10.28 14.6 2.8 12 10.28 9.4Z',
+      },
+    ],
+  },
+  pi: {
+    viewBox: '0 0 24 24',
+    paths: [
+      {
+        d: 'M4.5 5.2h15v2.3h-3.2V19h-2.7V7.5h-2.2V19H8.7V7.5H4.5z',
+      },
+    ],
+  },
 }
 
 export function assistantLogoKind(harness: Harness): AssistantLogoKind {
   if (harness.id === 'claude-code' || harness.icon === 'claude') return 'claude'
   if (harness.id === 'codex' || harness.icon === 'codex') return 'codex'
   if (harness.id === 'opencode' || harness.icon === 'opencode') return 'opencode'
+  if (harness.id === 'grok' || harness.icon === 'grok') return 'grok'
+  if (harness.id === 'pi' || harness.icon === 'pi') return 'pi'
   return 'custom'
 }
 
