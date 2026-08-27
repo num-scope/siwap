@@ -225,28 +225,30 @@ func shouldReopenMissingTerminal(s domain.Session, status string) bool {
 	}
 }
 
-// CloseSession 关闭或移除指定会话，并返回最新会话列表
+// CloseSession 从会话列表立刻移除指定会话，终端窗口在后台尽力关闭，避免关窗卡住导致删不掉
 func (a *App) CloseSession(id string) domain.SessionActionResult {
 	s, ok := a.sessions.Get(id)
 	if !ok {
 		return a.sessionActionResult(domain.ActionResult{OK: false, Status: "missing", Message: "Session not found."})
 	}
-	result := a.terminals.Close(s)
 	a.sessions.Remove(id)
-	out := a.sessionActionResult(result)
+	out := a.sessionActionResult(domain.ActionResult{OK: true, Status: "removed", Message: "Session removed from the list."})
 	a.emit("sessions:updated", out.Sessions)
+	go a.terminals.Close(s)
 	return out
 }
 
-// ClearSessions 清空会话列表，并返回最新会话列表
+// ClearSessions 立刻清空会话列表，终端窗口在后台尽力关闭
 func (a *App) ClearSessions() domain.SessionActionResult {
 	items := a.sessions.List()
-	for _, s := range items {
-		_ = a.terminals.Close(s)
-	}
 	removed := a.sessions.Clear()
 	out := a.sessionActionResult(domain.ActionResult{OK: true, Status: "cleared", Message: fmt.Sprintf("Removed %d sessions.", len(removed))})
 	a.emit("sessions:updated", out.Sessions)
+	go func(sessions []domain.Session) {
+		for _, s := range sessions {
+			_ = a.terminals.Close(s)
+		}
+	}(items)
 	return out
 }
 

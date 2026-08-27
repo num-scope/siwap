@@ -1,6 +1,8 @@
 package terminal
 
 import (
+	"errors"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -272,6 +274,9 @@ func TestTerminalAppSurfaceAliveUsesWindowAndTab(t *testing.T) {
 	if terminalAppSurfaceAlive(session, true, []terminalAppSurface{{WindowID: "w1", TabID: "other"}}) {
 		t.Fatal("other tab in the same window should drop the session")
 	}
+	if !terminalAppSurfaceAlive(session, true, []terminalAppSurface{{WindowID: "w1", TabID: ""}}) {
+		t.Fatal("listed window without tab id should still keep the session")
+	}
 	windowOnly := domain.Session{Ref: domain.TerminalSessionRef{WindowID: "w1"}}
 	if !terminalAppSurfaceAlive(windowOnly, true, []terminalAppSurface{{WindowID: "w1", TabID: "t1"}}) {
 		t.Fatal("window id without tab id should still match")
@@ -289,6 +294,12 @@ func TestGhosttySurfaceAliveUsesWindowTabAndTerminal(t *testing.T) {
 	}
 	if ghosttySurfaceAlive(session, true, []ghosttySurface{{WindowID: "w1", TabID: "t1", TerminalID: "other"}}) {
 		t.Fatal("other Ghostty terminal should drop the session")
+	}
+	if !ghosttySurfaceAlive(session, true, []ghosttySurface{{WindowID: "w1", TabID: "t1", TerminalID: ""}}) {
+		t.Fatal("listed surface without terminal id should still keep the session")
+	}
+	if !ghosttySurfaceAlive(session, true, []ghosttySurface{{WindowID: "w1", TabID: "", TerminalID: ""}}) {
+		t.Fatal("listed window without tab/terminal id should still keep the session")
 	}
 }
 
@@ -329,3 +340,83 @@ func TestMissingTrackedSessionIDsSkipsFailedAndFreshSessions(t *testing.T) {
 		t.Fatalf("got %#v", got)
 	}
 }
+
+// TestSessionWithinGraceUsesUpdatedAt 重开或刚写回窗口引用的会话不应立刻被清理
+func TestSessionWithinGraceUsesUpdatedAt(t *testing.T) {
+	now := time.Now()
+	session := domain.Session{
+		CreatedAt: now.Add(-time.Minute).Format(time.RFC3339),
+		UpdatedAt: now.Format(time.RFC3339),
+	}
+	if !sessionWithinGrace(session, now) {
+		t.Fatal("recently updated session should still be in grace")
+	}
+}
+
+// TestMissingTrackedSessionIDsKeepsAliveProcessTree 启动器 PID 已退出时，进程树仍在则保留会话
+func TestMissingTrackedSessionIDsKeepsAliveProcessTree(t *testing.T) {
+	if _, err := exec.LookPath("sleep"); err != nil {
+		t.Skip("sleep not available")
+	}
+	cmd := exec.Command("sleep", "30")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cmd.Process.Kill() })
+	now := time.Now()
+	got := NewService().MissingTrackedSessionIDs([]domain.Session{
+		{
+			ID:        "tree-alive",
+			Status:    "launched",
+			AdapterID: "custom-terminal",
+			PID:       999999999,
+			CreatedAt: now.Add(-time.Minute).Format(time.RFC3339),
+			UpdatedAt: now.Add(-time.Minute).Format(time.RFC3339),
+			Ref:       domain.TerminalSessionRef{ProcessTreePIDs: []int{cmd.Process.Pid}},
+		},
+	}, now)
+	if len(got) != 0 {
+		t.Fatalf("live process tree should keep the session, got %#v", got)
+	}
+}
+
+// TestMissingByTrackedWindowsDoesNotDropOpenWindows 应用还在且能看到窗口时，不能因为列举为空或 tab 对不上就删会话
+func TestMissingByTrackedWindowsDoesNotDropOpenWindows(t *testing.T) {
+	sessions := []domain.Session{
+		{ID: "keep", Ref: domain.TerminalSessionRef{WindowID: "10"}},
+		{ID: "gone", Ref: domain.TerminalSessionRef{WindowID: "99"}},
+	}
+	windowID := func(surface terminalAppSurface) string { return surface.WindowID }
+
+	if got := missingByTrackedWindows(true, 1, true, []terminalAppSurface{}, nil, sessions, windowID); len(got) != 0 {
+		t.Fatalf("empty listing while GUI still has windows should keep sessions, got %#v", got)
+	}
+	if got := missingByTrackedWindows(true, 0, false, []terminalAppSurface{}, nil, sessions, windowID); len(got) != 0 {
+		t.Fatalf("empty listing with unknown GUI count should keep sessions, got %#v", got)
+	}
+	if got := missingByTrackedWindows(true, 0, true, []terminalAppSurface{}, errors.New("osascript failed"), sessions, windowID); len(got) != 0 {
+		t.Fatalf("listing error should keep sessions, got %#v", got)
+	}
+
+	got := missingByTrackedWindows(true, 0, true, []terminalAppSurface{{WindowID: "10", TabID: "other"}}, nil, sessions, windowID)
+	if len(got) != 1 || got[0] != "gone" {
+		t.Fatalf("open window should keep matching session even if tab id differs, got %#v", got)
+	}
+
+	got = missingByTrackedWindows(true, 0, true, []terminalAppSurface{{WindowID: "10"}}, nil, []domain.Session{
+		{ID: "numeric", Ref: domain.TerminalSessionRef{WindowID: "010"}},
+	}, windowID)
+	if len(got) != 0 {
+		t.Fatalf("numeric window ids should match, got %#v", got)
+	}
+
+	got = missingByTrackedWindows(false, 0, true, nil, nil, sessions, windowID)
+	if len(got) != 2 {
+		t.Fatalf("quit app should drop all tracked sessions, got %#v", got)
+	}
+	got = missingByTrackedWindows(true, 0, true, []terminalAppSurface{}, nil, sessions, windowID)
+	if len(got) != 2 {
+		t.Fatalf("empty listing and zero GUI windows should drop sessions, got %#v", got)
+	}
+}
+

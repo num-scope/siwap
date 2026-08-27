@@ -51,6 +51,7 @@ type App struct {
 	edgeStop         chan struct{}
 	sessionWatchMu   sync.Mutex
 	sessionWatchStop chan struct{}
+	sessionMisses    map[string]int
 	autoHideFrozen   atomic.Bool
 	autoHidePeeked   atomic.Bool
 	windowFrameReady atomic.Bool
@@ -64,9 +65,10 @@ func NewApp() *App {
 		harnesses:   harness.NewService(store),
 		projects:    project.NewService(store),
 		terminals:   terminal.NewService(),
-		sessions:    session.NewService(),
-		worktrees:   worktree.NewService(),
-		settingsTab: "general",
+		sessions:      session.NewService(),
+		worktrees:     worktree.NewService(),
+		settingsTab:   "general",
+		sessionMisses: map[string]int{},
 	}
 }
 

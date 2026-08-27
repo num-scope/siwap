@@ -413,6 +413,84 @@ func TestFocusSessionSkipsReopenWhileLaunching(t *testing.T) {
 	}
 }
 
+// TestConfirmPersistentMissingRequiresRepeatedMisses 单次列举失败不应立刻把会话从列表拿掉
+func TestConfirmPersistentMissingRequiresRepeatedMisses(t *testing.T) {
+	misses := map[string]int{}
+	if got := confirmPersistentMissing(misses, []string{"session-1"}, 3); len(got) != 0 {
+		t.Fatalf("first miss should wait, got %#v", got)
+	}
+	if got := confirmPersistentMissing(misses, []string{"session-1"}, 3); len(got) != 0 {
+		t.Fatalf("second miss should wait, got %#v", got)
+	}
+	got := confirmPersistentMissing(misses, []string{"session-1"}, 3)
+	if len(got) != 1 || got[0] != "session-1" {
+		t.Fatalf("third miss should confirm, got %#v", got)
+	}
+	if got := confirmPersistentMissing(misses, nil, 3); len(got) != 0 {
+		t.Fatalf("reappearing session should reset, got %#v", got)
+	}
+	if _, ok := misses["session-1"]; ok {
+		t.Fatal("reappeared session should clear miss count")
+	}
+}
+
+// TestCloseSessionRemovesListItemWhileTerminalStillOpen 移除会话不依赖终端窗口先关掉
+func TestCloseSessionRemovesListItemWhileTerminalStillOpen(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	app := NewApp()
+	created := app.sessions.Create(session.LaunchRequest{
+		AdapterID: "terminal-app",
+		Title:     "Claude",
+	}, terminal.LaunchResult{
+		PID:    1,
+		Status: "launched",
+		Ref: domain.TerminalSessionRef{
+			AdapterID: "terminal-app",
+			WindowID:  "999999",
+			Title:     "Claude",
+			CanClose:  true,
+		},
+	}, "siwap-close")
+	result := app.CloseSession(created.ID)
+	if !result.Action.OK || result.Action.Status != "removed" {
+		t.Fatalf("CloseSession = %+v", result)
+	}
+	if _, ok := app.sessions.Get(created.ID); ok {
+		t.Fatal("session should leave the list even if the terminal window is still open")
+	}
+	if len(result.Sessions) != 0 {
+		t.Fatalf("sessions = %+v", result.Sessions)
+	}
+}
+
+// TestClearSessionsRemovesListItemsWithoutWaitingForTerminals 清空列表不依赖终端窗口先关掉
+func TestClearSessionsRemovesListItemsWithoutWaitingForTerminals(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	app := NewApp()
+	app.sessions.Create(session.LaunchRequest{
+		AdapterID: "ghostty",
+		Title:     "Codex",
+	}, terminal.LaunchResult{
+		PID:    1,
+		Status: "launched",
+		Ref: domain.TerminalSessionRef{
+			AdapterID:  "ghostty",
+			WindowID:   "888888",
+			TabID:      "t1",
+			TerminalID: "term1",
+			Title:      "Codex",
+			CanClose:   true,
+		},
+	}, "siwap-clear")
+	result := app.ClearSessions()
+	if !result.Action.OK || result.Action.Status != "cleared" {
+		t.Fatalf("ClearSessions = %+v", result)
+	}
+	if len(app.ListSessions()) != 0 {
+		t.Fatalf("list should be empty immediately, got %+v", app.ListSessions())
+	}
+}
+
 // TestPruneClosedTerminalSessionsKeepsFreshSessions 刚启动的会话即使 PID 已退出也不立刻清理
 func TestPruneClosedTerminalSessionsKeepsFreshSessions(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())

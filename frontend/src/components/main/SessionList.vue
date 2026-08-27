@@ -9,6 +9,7 @@ import {
   ContextMenuTrigger,
 } from '../ui/context-menu'
 import type { Project, Session } from '../../domain/types'
+import { cn } from '../../lib/utils'
 
 const props = defineProps<{
   sessions: Session[]
@@ -77,7 +78,15 @@ const sessionGroups = computed(() => {
 })
 
 function sessionMeta(session: Session) {
+  if (session.status === 'launching') return t('session.statusLaunching')
+  if (session.status === 'failed') return session.error || t('session.statusFailed')
   return props.terminalName(session.adapterId)
+}
+
+function sessionStatusLabel(session: Session) {
+  if (session.status === 'launching') return t('session.statusLaunching')
+  if (session.status === 'failed') return t('session.statusFailed')
+  return ''
 }
 
 function projectLabel(projectId: string, sessions: Session[]) {
@@ -86,8 +95,10 @@ function projectLabel(projectId: string, sessions: Session[]) {
 }
 
 function sessionA11yLabel(session: Session, groupLabel: string) {
+  const status = sessionStatusLabel(session)
   const baseLabel = `${props.harnessName(session.harnessId)}, ${props.terminalName(session.adapterId)}`
-  return groupLabel ? `${groupLabel}, ${baseLabel}` : baseLabel
+  const withStatus = status ? `${baseLabel}, ${status}` : baseLabel
+  return groupLabel ? `${groupLabel}, ${withStatus}` : withStatus
 }
 
 function requestClearAll() {
@@ -129,10 +140,13 @@ function requestClearAll() {
         <ContextMenu v-for="session in group.sessions" :key="session.id">
           <ContextMenuTrigger as-child>
             <div
-              :class="[
-                'relative grid min-h-[62px] w-full cursor-pointer grid-cols-[minmax(0,1fr)] items-center rounded-lg border border-border/70 bg-card px-3 py-2 text-card-foreground outline-none transition-colors hover:border-ring/50 hover:bg-accent focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40',
-                session.id === selectedSessionId ? 'border-primary/60 bg-primary/10' : '',
-              ]"
+              :class="
+                cn(
+                  'relative grid min-h-[62px] w-full cursor-pointer grid-cols-[minmax(0,1fr)] items-center rounded-lg border border-border/70 bg-card px-3 py-2 text-card-foreground outline-none transition-colors hover:border-ring/50 hover:bg-accent focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40',
+                  session.id === selectedSessionId && 'border-primary/60 bg-primary/10',
+                  session.status === 'failed' && 'border-destructive/50',
+                )
+              "
               role="option"
               tabindex="0"
               :aria-label="sessionA11yLabel(session, group.label)"
@@ -146,10 +160,22 @@ function requestClearAll() {
                   <strong class="min-w-0 truncate font-semibold tracking-tight">{{
                     harnessName(session.harnessId)
                   }}</strong>
+                  <span
+                    v-if="session.status === 'launching' || session.status === 'failed'"
+                    class="size-1.5 shrink-0 rounded-full"
+                    :class="
+                      session.status === 'failed' ? 'bg-destructive' : 'animate-pulse bg-primary'
+                    "
+                    aria-hidden="true"
+                  />
                 </span>
-                <small class="min-w-0 truncate text-xs leading-snug text-muted-foreground">{{
-                  sessionMeta(session)
-                }}</small>
+                <small
+                  class="min-w-0 truncate text-xs leading-snug"
+                  :class="
+                    session.status === 'failed' ? 'text-destructive' : 'text-muted-foreground'
+                  "
+                  >{{ sessionMeta(session) }}</small
+                >
               </span>
             </div>
           </ContextMenuTrigger>

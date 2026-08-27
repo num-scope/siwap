@@ -23,6 +23,8 @@ const messages = {
   'session.closeSession': 'Close session',
   'session.emptyTitle': 'No active sessions',
   'session.emptyMain': 'Sessions appear here after choosing an AI icon',
+  'session.statusLaunching': 'Launching',
+  'session.statusFailed': 'Launch failed',
   'settings.title': 'Settings',
   'settings.language': 'Language',
   'language.chinese': 'Chinese',

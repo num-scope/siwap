@@ -79,6 +79,10 @@ func (a *App) completeSessionLaunch(id string, prepared session.LaunchRequest, s
 
 // reopenSession 使用原始会话信息重新打开终端
 func (a *App) reopenSession(existing domain.Session) domain.ActionResult {
+	// 重开完成前先标成 launching，避免窗口监听把旧引用清掉
+	if _, ok := a.sessions.UpdateStatus(existing.ID, "launching", ""); ok {
+		a.emit("sessions:updated", a.listSessions())
+	}
 	sessionEnv := terminal.SessionID()
 	env := map[string]string{
 		domain.SessionEnvironmentKey: sessionEnv,

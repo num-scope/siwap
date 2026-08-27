@@ -23,6 +23,8 @@ const messages = {
   'session.closeSession': '关闭会话',
   'session.emptyTitle': '暂无活动会话',
   'session.emptyMain': '选择 AI 图标后，会话会出现在这里',
+  'session.statusLaunching': '启动中',
+  'session.statusFailed': '启动失败',
   'settings.title': '设置',
   'settings.language': '语言',
   'language.chinese': '中文',

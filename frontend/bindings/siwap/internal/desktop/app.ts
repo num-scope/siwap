@@ -37,7 +37,7 @@ export function ChooseTerminalExecutable(): $CancellablePromise<string> {
 }
 
 /**
- * ClearSessions 清空会话列表，并返回最新会话列表
+ * ClearSessions 立刻清空会话列表，终端窗口在后台尽力关闭
  */
 export function ClearSessions(): $CancellablePromise<domain$0.SessionActionResult> {
     return $Call.ByID(1581048421).then(($result: any) => {
@@ -46,7 +46,7 @@ export function ClearSessions(): $CancellablePromise<domain$0.SessionActionResul
 }
 
 /**
- * CloseSession 关闭或移除指定会话，并返回最新会话列表
+ * CloseSession 从会话列表立刻移除指定会话，终端窗口在后台尽力关闭，避免关窗卡住导致删不掉
  */
 export function CloseSession(id: string): $CancellablePromise<domain$0.SessionActionResult> {
     return $Call.ByID(773215935, id).then(($result: any) => {

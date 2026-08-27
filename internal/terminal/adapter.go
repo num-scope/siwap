@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -920,11 +921,27 @@ func runAppleScript(script string) domain.ActionResult {
 	return domain.ActionResult{OK: true, Status: "ok", Message: "AppleScript completed."}
 }
 
+const appleScriptCloseTimeout = 2 * time.Second
+
 // runAppleScriptOutput 执行 AppleScript 并返回输出
 func runAppleScriptOutput(script string) (string, error) {
-	cmd := exec.Command("osascript", "-e", script)
+	return runAppleScriptOutputWithTimeout(script, 0)
+}
+
+// runAppleScriptOutputWithTimeout 执行 AppleScript，timeout>0 时到期结束，避免关窗确认框卡住
+func runAppleScriptOutputWithTimeout(script string, timeout time.Duration) (string, error) {
+	ctx := context.Background()
+	if timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, timeout)
+		defer cancel()
+	}
+	cmd := exec.CommandContext(ctx, "osascript", "-e", script)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
+		if timeout > 0 && ctx.Err() != nil {
+			return "", fmt.Errorf("applescript timed out after %s", timeout)
+		}
 		return "", fmt.Errorf("%s %w", strings.TrimSpace(string(out)), err)
 	}
 	return strings.TrimSpace(string(out)), nil
@@ -1003,7 +1020,10 @@ end tell`, strconv.Quote(appName), strconv.Quote(processName), strconv.Quote(pro
 
 // darwinProcessExists 判断 macOS 进程是否存在
 func darwinProcessExists(processName string) bool {
-	return exec.Command("pgrep", "-x", processName).Run() == nil
+	if exec.Command("pgrep", "-x", processName).Run() == nil {
+		return true
+	}
+	return exec.Command("pgrep", "-ix", processName).Run() == nil
 }
 
 // darwinProcessPID 返回 macOS 进程 PID
@@ -1247,7 +1267,7 @@ tell application "Ghostty"
 	close tab targetTab
 	return "closed"
 end tell`, appleScriptLiteral(windowID), appleScriptLiteral(tabID), appleScriptLiteral(terminalID))
-	out, err := runAppleScriptOutput(script)
+	out, err := runAppleScriptOutputWithTimeout(script, appleScriptCloseTimeout)
 	if err != nil {
 		return domain.ActionResult{OK: false, Status: "missing", Message: err.Error()}
 	}
@@ -1333,7 +1353,7 @@ on terminateTerminalCloseConfirmation()
 		end tell
 	end tell
 end terminateTerminalCloseConfirmation`, appleScriptLiteral(windowID), strconv.Quote(title))
-	out, err := runAppleScriptOutput(script)
+	out, err := runAppleScriptOutputWithTimeout(script, appleScriptCloseTimeout)
 	if err != nil {
 		return domain.ActionResult{OK: false, Status: "failed", Message: err.Error()}
 	}
@@ -1373,7 +1393,7 @@ tell application "Ghostty"
 	close window targetWin
 	return "closed"
 end tell`, appleScriptLiteral(windowID))
-	out, err := runAppleScriptOutput(script)
+	out, err := runAppleScriptOutputWithTimeout(script, appleScriptCloseTimeout)
 	if err != nil {
 		return domain.ActionResult{OK: false, Status: "missing", Message: err.Error()}
 	}
@@ -1399,7 +1419,7 @@ tell application "System Events"
 	end tell
 end tell
 return "not-found"`, strconv.Quote(processName), strconv.Quote(processName), strconv.Quote(title))
-	out, err := runAppleScriptOutput(script)
+	out, err := runAppleScriptOutputWithTimeout(script, appleScriptCloseTimeout)
 	if err != nil {
 		return domain.ActionResult{OK: false, Status: "failed", Message: err.Error()}
 	}
@@ -1450,71 +1470,168 @@ func (s *Service) MissingTrackedSessionIDs(sessions []domain.Session, now time.T
 		if session.Status == "failed" || session.Status == "launching" || sessionWithinGrace(session, now) {
 			continue
 		}
+		tracked := false
 		switch session.AdapterID {
 		case "terminal-app":
 			if runtime.GOOS == "darwin" && session.Ref.WindowID != "" {
 				terminalSessions = append(terminalSessions, session)
+				tracked = true
 			}
 		case "ghostty":
 			if runtime.GOOS == "darwin" && session.Ref.WindowID != "" {
 				ghosttySessions = append(ghosttySessions, session)
+				tracked = true
 			}
-		default:
-			if session.PID > 0 {
-				pidSessions = append(pidSessions, session)
-			}
+		}
+		if tracked {
+			continue
+		}
+		// 没有窗口 ID 时，终端应用还在就保留，避免 CLI 启动器退出后误删
+		if runtime.GOOS == "darwin" && session.AdapterID == "ghostty" && darwinProcessExists("Ghostty") {
+			continue
+		}
+		if runtime.GOOS == "darwin" && session.AdapterID == "terminal-app" && darwinProcessExists("Terminal") {
+			continue
+		}
+		if session.PID > 0 || len(session.Ref.ProcessTreePIDs) > 0 {
+			pidSessions = append(pidSessions, session)
 		}
 	}
 
 	missing := make([]string, 0)
 	if len(terminalSessions) > 0 {
-		running := darwinProcessExists("Terminal")
-		var surfaces []terminalAppSurface
-		if running {
-			listed, err := listDarwinTerminalAppSurfaces()
-			if err == nil {
-				surfaces = listed
-			} else {
-				terminalSessions = nil
-			}
-		}
-		for _, session := range terminalSessions {
-			if !terminalAppSurfaceAlive(session, running, surfaces) {
-				missing = append(missing, session.ID)
-			}
-		}
+		missing = append(missing, missingDarwinWindowSessions("Terminal", terminalSessions, listDarwinTerminalAppSurfaces, func(surface terminalAppSurface) string {
+			return surface.WindowID
+		})...)
 	}
 	if len(ghosttySessions) > 0 {
-		running := darwinProcessExists("Ghostty")
-		var surfaces []ghosttySurface
-		if running {
-			listed, err := listDarwinGhosttySurfaces()
-			if err == nil {
-				surfaces = listed
-			} else {
-				ghosttySessions = nil
-			}
-		}
-		for _, session := range ghosttySessions {
-			if !ghosttySurfaceAlive(session, running, surfaces) {
-				missing = append(missing, session.ID)
-			}
-		}
+		missing = append(missing, missingDarwinWindowSessions("Ghostty", ghosttySessions, listDarwinGhosttySurfaces, func(surface ghosttySurface) string {
+			return surface.WindowID
+		})...)
 	}
 	for _, session := range pidSessions {
-		if !IsProcessAlive(session.PID) {
+		if !sessionProcessAlive(session) {
 			missing = append(missing, session.ID)
 		}
 	}
 	return missing
 }
 
+func missingDarwinWindowSessions[T any](processName string, sessions []domain.Session, list func() ([]T, error), windowID func(T) string) []string {
+	running := darwinProcessExists(processName)
+	var surfaces []T
+	var listErr error
+	if running {
+		surfaces, listErr = list()
+	}
+	guiCount, guiKnown := 0, false
+	if running && (listErr != nil || len(surfaces) == 0) {
+		guiCount, guiKnown = darwinGUIWindowCount(processName)
+	}
+	return missingByTrackedWindows(running, guiCount, guiKnown, surfaces, listErr, sessions, windowID)
+}
+
+func missingByTrackedWindows[T any](
+	processRunning bool,
+	guiWindowCount int,
+	guiCountKnown bool,
+	surfaces []T,
+	listErr error,
+	sessions []domain.Session,
+	windowID func(T) string,
+) []string {
+	if !processRunning {
+		return sessionIDs(sessions)
+	}
+	if listErr != nil {
+		return nil
+	}
+	if len(surfaces) == 0 {
+		if !guiCountKnown || guiWindowCount > 0 {
+			return nil
+		}
+		return sessionIDs(sessions)
+	}
+	var missing []string
+	for _, session := range sessions {
+		found := false
+		for _, surface := range surfaces {
+			if sameWindowID(session.Ref.WindowID, windowID(surface)) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			missing = append(missing, session.ID)
+		}
+	}
+	return missing
+}
+
+func sessionIDs(sessions []domain.Session) []string {
+	ids := make([]string, len(sessions))
+	for i, session := range sessions {
+		ids[i] = session.ID
+	}
+	return ids
+}
+
+func sameWindowID(a string, b string) bool {
+	a = strings.TrimSpace(a)
+	b = strings.TrimSpace(b)
+	if a == "" || b == "" {
+		return false
+	}
+	if a == b {
+		return true
+	}
+	ai, aErr := strconv.Atoi(a)
+	bi, bErr := strconv.Atoi(b)
+	return aErr == nil && bErr == nil && ai == bi
+}
+
+func darwinGUIWindowCount(processName string) (int, bool) {
+	script := fmt.Sprintf(`
+tell application "System Events"
+	if not (exists process %s) then return 0
+	tell process %s
+		return count of windows
+	end tell
+end tell`, strconv.Quote(processName), strconv.Quote(processName))
+	out, err := runAppleScriptOutput(script)
+	if err != nil {
+		return 0, false
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(out))
+	if err != nil || n < 0 {
+		return 0, false
+	}
+	return n, true
+}
+
 func sessionWithinGrace(session domain.Session, now time.Time) bool {
-	created, err := time.Parse(time.RFC3339, session.CreatedAt)
+	stamp := session.UpdatedAt
+	if stamp == "" {
+		stamp = session.CreatedAt
+	}
+	parsed, err := time.Parse(time.RFC3339, stamp)
 	if err != nil {
 		return false
 	}
-	return now.Sub(created) < sessionSurfaceGrace
+	return now.Sub(parsed) < sessionSurfaceGrace
+}
+
+// sessionProcessAlive 启动器 PID 退出后仍检查进程树，避免 wt/自定义终端闪一下就从列表消失
+func sessionProcessAlive(session domain.Session) bool {
+	if session.PID > 0 && IsProcessAlive(session.PID) {
+		return true
+	}
+	for _, pid := range session.Ref.ProcessTreePIDs {
+		if pid > 0 && pid != session.PID && IsProcessAlive(pid) {
+			return true
+		}
+	}
+	return false
 }
 
 func terminalAppSurfaceAlive(session domain.Session, running bool, surfaces []terminalAppSurface) bool {
@@ -1525,9 +1642,10 @@ func terminalAppSurfaceAlive(session domain.Session, running bool, surfaces []te
 		if surface.WindowID != session.Ref.WindowID {
 			continue
 		}
-		if session.Ref.TabID == "" || surface.TabID == session.Ref.TabID {
-			return true
+		if idsDiffer(session.Ref.TabID, surface.TabID) {
+			continue
 		}
+		return true
 	}
 	return false
 }
@@ -1540,15 +1658,20 @@ func ghosttySurfaceAlive(session domain.Session, running bool, surfaces []ghostt
 		if surface.WindowID != session.Ref.WindowID {
 			continue
 		}
-		if session.Ref.TabID != "" && surface.TabID != session.Ref.TabID {
+		if idsDiffer(session.Ref.TabID, surface.TabID) {
 			continue
 		}
-		if session.Ref.TerminalID != "" && surface.TerminalID != session.Ref.TerminalID {
+		if idsDiffer(session.Ref.TerminalID, surface.TerminalID) {
 			continue
 		}
 		return true
 	}
 	return false
+}
+
+// idsDiffer 两侧都有值且不相等才视为不匹配，列举脚本拿不到 tab/terminal id 时不要误删
+func idsDiffer(tracked string, listed string) bool {
+	return tracked != "" && listed != "" && tracked != listed
 }
 
 func listDarwinTerminalAppSurfaces() ([]terminalAppSurface, error) {
@@ -1569,19 +1692,31 @@ tell application "Terminal"
 			try
 				set tabCount to count of tabs of winRef
 			end try
-			repeat with tabIdx from 1 to tabCount
-				try
-					if firstItem then
-						set firstItem to false
-					else
-						set output to output & ","
-					end if
-					set output to output & "{"
-					set output to output & "\"windowId\":" & my jsonString(winId)
-					set output to output & ",\"tabId\":" & my jsonString(id of tab tabIdx of winRef as text)
-					set output to output & "}"
-				end try
-			end repeat
+			if tabCount is 0 then
+				if firstItem then
+					set firstItem to false
+				else
+					set output to output & ","
+				end if
+				set output to output & "{"
+				set output to output & "\"windowId\":" & my jsonString(winId)
+				set output to output & ",\"tabId\":" & my jsonString("")
+				set output to output & "}"
+			else
+				repeat with tabIdx from 1 to tabCount
+					try
+						if firstItem then
+							set firstItem to false
+						else
+							set output to output & ","
+						end if
+						set output to output & "{"
+						set output to output & "\"windowId\":" & my jsonString(winId)
+						set output to output & ",\"tabId\":" & my jsonString(id of tab tabIdx of winRef as text)
+						set output to output & "}"
+					end try
+				end repeat
+			end if
 		end try
 	end repeat
 	set output to output & "]"
@@ -1616,43 +1751,56 @@ tell application "Ghostty"
 			try
 				set tabCount to count of tabs of winRef
 			end try
-			repeat with tabIdx from 1 to tabCount
-				try
-					set tabRef to tab tabIdx of winRef
-					set tabId to id of tabRef as text
-					set termCount to 0
+			if tabCount is 0 then
+				if firstItem then
+					set firstItem to false
+				else
+					set output to output & ","
+				end if
+				set output to output & "{"
+				set output to output & "\"windowId\":" & my jsonString(winId)
+				set output to output & ",\"tabId\":" & my jsonString("")
+				set output to output & ",\"terminalId\":" & my jsonString("")
+				set output to output & "}"
+			else
+				repeat with tabIdx from 1 to tabCount
 					try
-						set termCount to count of terminals of tabRef
-					end try
-					if termCount is 0 then
-						if firstItem then
-							set firstItem to false
+						set tabRef to tab tabIdx of winRef
+						set tabId to id of tabRef as text
+						set termCount to 0
+						try
+							set termCount to count of terminals of tabRef
+						end try
+						if termCount is 0 then
+							if firstItem then
+								set firstItem to false
+							else
+								set output to output & ","
+							end if
+							set output to output & "{"
+							set output to output & "\"windowId\":" & my jsonString(winId)
+							set output to output & ",\"tabId\":" & my jsonString(tabId)
+							set output to output & ",\"terminalId\":" & my jsonString("")
+							set output to output & "}"
 						else
-							set output to output & ","
+							repeat with termIdx from 1 to termCount
+								try
+									if firstItem then
+										set firstItem to false
+									else
+										set output to output & ","
+									end if
+									set output to output & "{"
+									set output to output & "\"windowId\":" & my jsonString(winId)
+									set output to output & ",\"tabId\":" & my jsonString(tabId)
+									set output to output & ",\"terminalId\":" & my jsonString(id of terminal termIdx of tabRef as text)
+									set output to output & "}"
+								end try
+							end repeat
 						end if
-						set output to output & "{"
-						set output to output & "\"windowId\":" & my jsonString(winId)
-						set output to output & ",\"tabId\":" & my jsonString(tabId)
-						set output to output & ",\"terminalId\":" & my jsonString("")
-						set output to output & "}"
-					else
-						repeat with termIdx from 1 to termCount
-							try
-								if firstItem then
-									set firstItem to false
-								else
-									set output to output & ","
-								end if
-								set output to output & "{"
-								set output to output & "\"windowId\":" & my jsonString(winId)
-								set output to output & ",\"tabId\":" & my jsonString(tabId)
-								set output to output & ",\"terminalId\":" & my jsonString(id of terminal termIdx of tabRef as text)
-								set output to output & "}"
-							end try
-						end repeat
-					end if
-				end try
-			end repeat
+					end try
+				end repeat
+			end if
 		end try
 	end repeat
 	set output to output & "]"
