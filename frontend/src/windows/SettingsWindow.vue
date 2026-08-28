@@ -50,13 +50,14 @@ const emit = defineEmits<{
   'choose-project': []
   'reorder-projects': [ids: string[]]
   'set-default-project': [id: string]
+  'toggle-project-pin': [id: string]
   'remove-project': [project: Project]
   'update-settings-worktree-project': [id: string]
   'open-worktree-create': []
   'close-worktree-create': []
   'create-worktree': []
   'delete-worktree': [item: Worktree]
-  'set-default-worktree': [path: string]
+  'select-worktree': [item: Worktree]
   'update-branch-draft': [value: string]
   'update-base-branch-draft': [value: string]
   'update-worktree-path-draft': [value: string]
@@ -102,6 +103,7 @@ const emit = defineEmits<{
       @choose="emit('choose-project')"
       @reorder="emit('reorder-projects', $event)"
       @set-default="emit('set-default-project', $event)"
+      @toggle-pin="emit('toggle-project-pin', $event)"
       @remove="emit('remove-project', $event)"
     />
 
@@ -124,7 +126,7 @@ const emit = defineEmits<{
       @close-create="emit('close-worktree-create')"
       @create="emit('create-worktree')"
       @delete="emit('delete-worktree', $event)"
-      @set-default-worktree="emit('set-default-worktree', $event)"
+      @select-worktree="emit('select-worktree', $event)"
       @update-branch-draft="emit('update-branch-draft', $event)"
       @update-base-branch-draft="emit('update-base-branch-draft', $event)"
       @update-worktree-path-draft="emit('update-worktree-path-draft', $event)"

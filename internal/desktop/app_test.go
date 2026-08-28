@@ -1,6 +1,8 @@
 package desktop
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -20,6 +22,32 @@ func TestSanitizeSettingsSection(t *testing.T) {
 	}
 	if got := sanitizeSettingsSection("bad"); got != "general" {
 		t.Fatalf("sanitizeSettingsSection should fall back to general, got %q", got)
+	}
+}
+
+// TestPrepareLaunchConversationUsesUserHome 验证对话分组始终在用户主目录启动
+func TestPrepareLaunchConversationUsesUserHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	app := NewApp()
+	prepared := app.prepareLaunch(session.LaunchRequest{
+		HarnessID:    "codex",
+		ProjectID:    domain.ConversationProjectID,
+		WorkingDir:   filepath.Join(home, "ignored-project"),
+		WorktreePath: filepath.Join(home, "ignored-worktree"),
+	})
+	if prepared.ProjectID != domain.ConversationProjectID {
+		t.Fatalf("conversation project id = %q", prepared.ProjectID)
+	}
+	wantHome, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if prepared.WorkingDir != filepath.Clean(wantHome) {
+		t.Fatalf("conversation working dir = %q, want %q", prepared.WorkingDir, filepath.Clean(wantHome))
+	}
+	if prepared.WorktreePath != "" {
+		t.Fatalf("conversation worktree path should be cleared, got %q", prepared.WorktreePath)
 	}
 }
 

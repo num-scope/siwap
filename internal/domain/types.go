@@ -3,6 +3,9 @@ package domain
 // SessionEnvironmentKey 是注入终端环境中的会话 ID 键名
 const SessionEnvironmentKey = "SIWAP_SESSION_ID"
 
+// ConversationProjectID 标识不属于任何项目、固定在用户主目录启动的对话分组
+const ConversationProjectID = "__conversations"
+
 // AppSummary 描述应用的基础信息和能力范围
 type AppSummary struct {
 	Name       string   `json:"name"`
@@ -24,6 +27,7 @@ type AppConfig struct {
 type Preferences struct {
 	SelectedProjectID       string   `json:"selectedProjectId"`
 	DefaultProjectID        string   `json:"defaultProjectId"`
+	ExpandedProjectIDs      []string `json:"expandedProjectIds"`
 	Language                string   `json:"language"`
 	Appearance              string   `json:"appearance"`
 	DefaultAdapterID        string   `json:"defaultAdapterId"`
@@ -90,6 +94,7 @@ type Project struct {
 	Path       string `json:"path"`
 	Label      string `json:"label,omitempty"`
 	IsDefault  bool   `json:"isDefault"`
+	IsPinned   bool   `json:"isPinned"`
 	LastUsedAt string `json:"lastUsedAt,omitempty"`
 }
 

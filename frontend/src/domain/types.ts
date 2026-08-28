@@ -2,6 +2,7 @@ export type Summary = { name: string; stack: string[]; scope: string[]; exclusio
 export type Preferences = {
   selectedProjectId: string
   defaultProjectId: string
+  expandedProjectIds: string[]
   language: string
   appearance: string
   defaultAdapterId: string
@@ -59,6 +60,7 @@ export type Project = {
   path: string
   label?: string
   isDefault: boolean
+  isPinned: boolean
   lastUsedAt?: string
 }
 export type TerminalCapability = {

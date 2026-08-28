@@ -303,6 +303,7 @@ export class HarnessFlag {
 export class Preferences {
     "selectedProjectId": string;
     "defaultProjectId": string;
+    "expandedProjectIds": string[];
     "language": string;
     "appearance": string;
     "defaultAdapterId": string;
@@ -333,6 +334,9 @@ export class Preferences {
         }
         if (!("defaultProjectId" in $$source)) {
             this["defaultProjectId"] = "";
+        }
+        if (!("expandedProjectIds" in $$source)) {
+            this["expandedProjectIds"] = [];
         }
         if (!("language" in $$source)) {
             this["language"] = "";
@@ -408,18 +412,22 @@ export class Preferences {
      * Creates a new Preferences instance from a string or object.
      */
     static createFrom($$source: any = {}): Preferences {
-        const $$createField6_0 = $$createType0;
+        const $$createField2_0 = $$createType0;
         const $$createField7_0 = $$createType0;
         const $$createField8_0 = $$createType0;
+        const $$createField9_0 = $$createType0;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("expandedProjectIds" in $$parsedSource) {
+            $$parsedSource["expandedProjectIds"] = $$createField2_0($$parsedSource["expandedProjectIds"]);
+        }
         if ("terminalOrder" in $$parsedSource) {
-            $$parsedSource["terminalOrder"] = $$createField6_0($$parsedSource["terminalOrder"]);
+            $$parsedSource["terminalOrder"] = $$createField7_0($$parsedSource["terminalOrder"]);
         }
         if ("disabledTerminalIds" in $$parsedSource) {
-            $$parsedSource["disabledTerminalIds"] = $$createField7_0($$parsedSource["disabledTerminalIds"]);
+            $$parsedSource["disabledTerminalIds"] = $$createField8_0($$parsedSource["disabledTerminalIds"]);
         }
         if ("harnessOrder" in $$parsedSource) {
-            $$parsedSource["harnessOrder"] = $$createField8_0($$parsedSource["harnessOrder"]);
+            $$parsedSource["harnessOrder"] = $$createField9_0($$parsedSource["harnessOrder"]);
         }
         return new Preferences($$parsedSource as Partial<Preferences>);
     }
@@ -433,6 +441,7 @@ export class Project {
     "path": string;
     "label"?: string;
     "isDefault": boolean;
+    "isPinned": boolean;
     "lastUsedAt"?: string;
 
     /** Creates a new Project instance. */
@@ -445,6 +454,9 @@ export class Project {
         }
         if (!("isDefault" in $$source)) {
             this["isDefault"] = false;
+        }
+        if (!("isPinned" in $$source)) {
+            this["isPinned"] = false;
         }
 
         Object.assign(this, $$source);

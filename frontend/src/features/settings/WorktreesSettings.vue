@@ -37,7 +37,7 @@ const emit = defineEmits<{
   create: []
   delete: [item: Worktree]
   'update-settings-worktree-project': [id: string]
-  'set-default-worktree': [path: string]
+  'select-worktree': [item: Worktree]
   'update-branch-draft': [value: string]
   'update-base-branch-draft': [value: string]
   'update-worktree-path-draft': [value: string]
@@ -91,19 +91,19 @@ function canRemoveWorktree(item: Worktree) {
   return !item.isMain && !isProtectedBranch(item.branch)
 }
 
-function isDefaultWorktree(item: Worktree) {
+function isSelectedWorktree(item: Worktree) {
   if (item.projectId !== props.preferences.selectedProjectId) return false
   return (
     props.selectedWorktreePath === item.path || (item.isMain && props.selectedWorktreePath === '')
   )
 }
 
-function canSetDefaultWorktree(item: Worktree) {
-  return item.projectId === props.preferences.selectedProjectId && !isDefaultWorktree(item)
+function canSelectWorktree(item: Worktree) {
+  return !isSelectedWorktree(item)
 }
 
-function setDefaultWorktree(item: Worktree) {
-  emit('set-default-worktree', item.isMain ? '' : item.path)
+function selectWorktree(item: Worktree) {
+  emit('select-worktree', item)
 }
 
 const submitWorktree = worktreeForm.handleSubmit((values) => {
@@ -150,7 +150,7 @@ const submitWorktree = worktreeForm.handleSubmit((values) => {
           :key="item.id"
           :class="[
             'grid grid-cols-1 items-center gap-3 rounded-lg border border-border bg-card px-6 py-3 text-card-foreground transition-all hover:bg-accent/60 sm:grid-cols-[minmax(0,1fr)_auto]',
-            isDefaultWorktree(item) ? 'border-primary/70 bg-primary/10' : '',
+            isSelectedWorktree(item) ? 'border-primary/70 bg-primary/10' : '',
           ]"
         >
           <div class="min-w-0">
@@ -163,9 +163,12 @@ const submitWorktree = worktreeForm.handleSubmit((values) => {
             >
           </div>
           <div class="flex flex-wrap items-center justify-start gap-1.5 sm:justify-end">
-            <Button v-if="canSetDefaultWorktree(item)" @click="setDefaultWorktree(item)">{{
-              t('worktree.setDefault')
+            <Button v-if="canSelectWorktree(item)" @click="selectWorktree(item)">{{
+              t('worktree.select')
             }}</Button>
+            <span v-else-if="isSelectedWorktree(item)" class="text-xs text-primary">
+              {{ t('worktree.selected') }}
+            </span>
             <Button
               v-if="canRemoveWorktree(item)"
               variant="destructive"

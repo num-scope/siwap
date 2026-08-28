@@ -93,11 +93,17 @@ export function useWorktreeActions(options: {
     if (!created) return
     // 创建结果已包含 Go 聚合后的最新列表，前端直接消费而不再额外查询
     await syncWorktrees(created.worktrees ?? [])
+    if (created.worktree.projectId === preferences.value.selectedProjectId) {
+      selectedWorktreePath.value = created.worktree.path
+    }
     branchDraft.value = ''
     baseBranchDraft.value = ''
     worktreePathDraft.value = ''
     worktreeCreateOpen.value = false
-    actionMessage.value = t('worktree.createdSelectFromMain')
+    actionMessage.value =
+      created.worktree.projectId === preferences.value.selectedProjectId
+        ? t('worktree.createdSelectFromMain')
+        : t('worktree.created')
   }
 
   async function deleteWorktree(item: Worktree) {

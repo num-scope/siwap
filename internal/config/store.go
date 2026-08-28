@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -18,7 +19,7 @@ import (
 
 const currentVersion = 3
 
-// AllProjectsScopeID 表示前端“全部项目”筛选作用域
+// AllProjectsScopeID 兼容旧配置中的“全部项目”作用域
 const AllProjectsScopeID = "__all_projects"
 
 // Store 负责读写应用配置并提供线程安全的配置访问
@@ -88,6 +89,9 @@ func (s *Store) UpdatePreferences(next domain.Preferences) (domain.Preferences, 
 	prefs := s.config.Preferences
 	prefs.SelectedProjectID = next.SelectedProjectID
 	prefs.DefaultProjectID = next.DefaultProjectID
+	if next.ExpandedProjectIDs != nil {
+		prefs.ExpandedProjectIDs = append([]string(nil), next.ExpandedProjectIDs...)
+	}
 	prefs.Language = firstNonEmpty(next.Language, prefs.Language)
 	prefs.Appearance = firstNonEmpty(next.Appearance, prefs.Appearance)
 	if next.DefaultAdapterID != "" {
@@ -235,7 +239,11 @@ func (s *Store) RemoveProject(id string) error {
 func (s *Store) SelectProject(id string) (domain.Project, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if id == "" || id == AllProjectsScopeID {
+	if id == "" || id == domain.ConversationProjectID {
+		s.config.Preferences.SelectedProjectID = domain.ConversationProjectID
+		return domain.Project{}, s.saveLocked()
+	}
+	if id == AllProjectsScopeID {
 		s.config.Preferences.SelectedProjectID = AllProjectsScopeID
 		return domain.Project{}, s.saveLocked()
 	}
@@ -268,6 +276,20 @@ func (s *Store) SetDefaultProject(id string) (domain.Project, error) {
 		if project.ID == id {
 			return project, s.saveLocked()
 		}
+	}
+	return domain.Project{}, fmt.Errorf("project not found: %s", id)
+}
+
+// ToggleProjectPin 切换项目是否显示在置顶分组
+func (s *Store) ToggleProjectPin(id string) (domain.Project, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.config.Projects {
+		if s.config.Projects[i].ID != id {
+			continue
+		}
+		s.config.Projects[i].IsPinned = !s.config.Projects[i].IsPinned
+		return s.config.Projects[i], s.saveLocked()
 	}
 	return domain.Project{}, fmt.Errorf("project not found: %s", id)
 }
@@ -525,8 +547,13 @@ func (s *Store) ensureProjectDefaultsLocked() {
 // normalizeProjects 规范化项目列表和项目相关偏好
 func normalizeProjects(config *domain.AppConfig) {
 	if len(config.Projects) == 0 {
-		config.Preferences.SelectedProjectID = AllProjectsScopeID
+		config.Preferences.SelectedProjectID = domain.ConversationProjectID
 		config.Preferences.DefaultProjectID = ""
+		if slices.Contains(config.Preferences.ExpandedProjectIDs, domain.ConversationProjectID) {
+			config.Preferences.ExpandedProjectIDs = []string{domain.ConversationProjectID}
+		} else {
+			config.Preferences.ExpandedProjectIDs = []string{}
+		}
 		return
 	}
 	defaultID := config.Preferences.DefaultProjectID
@@ -542,9 +569,11 @@ func normalizeProjects(config *domain.AppConfig) {
 		defaultID = config.Projects[0].ID
 	}
 	defaultExists := false
-	selectedExists := false
+	selectedExists := config.Preferences.SelectedProjectID == domain.ConversationProjectID
+	validExpanded := map[string]bool{domain.ConversationProjectID: true}
 	for i := range config.Projects {
 		config.Projects[i].Label = fallbackLabel(config.Projects[i].Path, "")
+		validExpanded[config.Projects[i].ID] = true
 		isDefault := config.Projects[i].ID == defaultID
 		config.Projects[i].IsDefault = isDefault
 		if isDefault {
@@ -554,6 +583,15 @@ func normalizeProjects(config *domain.AppConfig) {
 			selectedExists = true
 		}
 	}
+	expanded := make([]string, 0, len(config.Preferences.ExpandedProjectIDs))
+	seenExpanded := make(map[string]bool, len(config.Preferences.ExpandedProjectIDs))
+	for _, id := range config.Preferences.ExpandedProjectIDs {
+		if validExpanded[id] && !seenExpanded[id] {
+			expanded = append(expanded, id)
+			seenExpanded[id] = true
+		}
+	}
+	config.Preferences.ExpandedProjectIDs = expanded
 	if !defaultExists {
 		defaultID = config.Projects[0].ID
 		config.Projects[0].IsDefault = true
@@ -593,8 +631,9 @@ func defaultConfig() domain.AppConfig {
 		Projects:         []domain.Project{},
 		TerminalProfiles: []domain.TerminalProfile{},
 		Preferences: domain.Preferences{
-			SelectedProjectID:       AllProjectsScopeID,
+			SelectedProjectID:       domain.ConversationProjectID,
 			DefaultProjectID:        "",
+			ExpandedProjectIDs:      []string{},
 			Language:                "zh-CN",
 			Appearance:              "system",
 			DefaultAdapterID:        "auto",
@@ -705,6 +744,9 @@ func mergePreferences(base domain.Preferences, loaded domain.Preferences) domain
 		base.SelectedProjectID = loaded.SelectedProjectID
 	}
 	base.DefaultProjectID = loaded.DefaultProjectID
+	if loaded.ExpandedProjectIDs != nil {
+		base.ExpandedProjectIDs = append([]string(nil), loaded.ExpandedProjectIDs...)
+	}
 	base.Language = firstNonEmpty(loaded.Language, base.Language)
 	base.Appearance = firstNonEmpty(loaded.Appearance, base.Appearance)
 	base.DefaultAdapterID = firstNonEmpty(loaded.DefaultAdapterID, base.DefaultAdapterID)
@@ -783,6 +825,7 @@ func cloneConfig(config domain.AppConfig) domain.AppConfig {
 
 // clonePreferences 复制偏好设置中的切片字段
 func clonePreferences(in domain.Preferences) domain.Preferences {
+	in.ExpandedProjectIDs = append([]string(nil), in.ExpandedProjectIDs...)
 	in.TerminalOrder = append([]string(nil), in.TerminalOrder...)
 	in.DisabledTerminalIDs = append([]string(nil), in.DisabledTerminalIDs...)
 	in.HarnessOrder = append([]string(nil), in.HarnessOrder...)

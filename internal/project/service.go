@@ -50,6 +50,11 @@ func (s *Service) SetDefault(id string) (domain.Project, error) {
 	return s.store.SetDefaultProject(id)
 }
 
+// TogglePin 切换项目置顶状态
+func (s *Service) TogglePin(id string) (domain.Project, error) {
+	return s.store.ToggleProjectPin(id)
+}
+
 // Reorder 按给定 ID 顺序重排项目列表
 func (s *Service) Reorder(ids []string) ([]domain.Project, error) {
 	return s.store.ReorderProjects(ids)

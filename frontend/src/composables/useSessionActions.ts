@@ -14,6 +14,7 @@ import type {
   SessionActionResult,
 } from '../domain/types'
 import type { SettingsSection } from '../domain/settings'
+import { CONVERSATIONS_SCOPE_ID } from '../domain/projectScope'
 
 type Run = <T>(label: string, fn: () => Promise<T>) => Promise<T | undefined>
 type Translate = (key: string, named?: Record<string, unknown>) => string
@@ -21,6 +22,7 @@ type Translate = (key: string, named?: Record<string, unknown>) => string
 /** useSessionActions 封装会话启动、聚焦、关闭和清空等用户操作 */
 export function useSessionActions(options: {
   selectedProject: ComputedRef<Project | undefined>
+  selectedProjectId: Ref<string>
   selectedWorktreePath: Ref<string>
   selectedSessionId: Ref<string>
   sessions: Ref<Session[]>
@@ -33,6 +35,7 @@ export function useSessionActions(options: {
 }) {
   const {
     selectedProject,
+    selectedProjectId,
     selectedWorktreePath,
     selectedSessionId,
     sessions,
@@ -52,14 +55,15 @@ export function useSessionActions(options: {
   }
 
   async function launchHarness(harness: Harness) {
-    if (!selectedProject.value) {
+    const isConversation = selectedProjectId.value === CONVERSATIONS_SCOPE_ID
+    if (!selectedProject.value && !isConversation) {
       void openSettings('projects')
       actionMessage.value = t('project.selectFirst')
       return
     }
     const launchKey = [
       harness.id,
-      selectedProject.value.id,
+      selectedProject.value?.id || CONVERSATIONS_SCOPE_ID,
       selectedWorktreePath.value,
       preferences.value.defaultAdapterId || 'auto',
     ].join('|')
@@ -67,12 +71,12 @@ export function useSessionActions(options: {
     launchKeys.add(launchKey)
     const request: LaunchRequest = {
       harnessId: harness.id,
-      projectId: selectedProject.value.id,
+      projectId: isConversation ? CONVERSATIONS_SCOPE_ID : selectedProject.value!.id,
       adapterId: preferences.value.defaultAdapterId || 'auto',
-      workingDir: selectedWorktreePath.value || selectedProject.value.path,
+      workingDir: isConversation ? '' : selectedWorktreePath.value || selectedProject.value!.path,
       title: harness.label,
       flagOverrides: harness.flags ?? {},
-      worktreePath: selectedWorktreePath.value,
+      worktreePath: isConversation ? '' : selectedWorktreePath.value,
     }
     try {
       const created = await run(

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { PinTopIcon } from '@radix-icons/vue'
 import { Button } from '../../components/ui/button'
 import type { Project } from '../../domain/types'
 
@@ -13,6 +14,7 @@ const emit = defineEmits<{
   choose: []
   reorder: [ids: string[]]
   'set-default': [id: string]
+  'toggle-pin': [id: string]
   remove: [project: Project]
 }>()
 
@@ -98,6 +100,19 @@ function onDragEnd() {
           }}</small>
         </div>
         <div class="flex flex-wrap items-center justify-start gap-1.5 sm:justify-end">
+          <Button
+            size="icon"
+            variant="ghost"
+            :title="project.isPinned ? t('project.unpin') : t('project.pin')"
+            :aria-label="project.isPinned ? t('project.unpin') : t('project.pin')"
+            :aria-pressed="project.isPinned"
+            @click="emit('toggle-pin', project.id)"
+          >
+            <PinTopIcon
+              class="size-3.5"
+              :class="project.isPinned ? 'text-primary' : 'opacity-50'"
+            />
+          </Button>
           <Button v-if="!project.isDefault" @click="emit('set-default', project.id)">{{
             t('project.setDefault')
           }}</Button>

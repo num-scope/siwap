@@ -1,6 +1,8 @@
 package desktop
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 
 	"siwap/internal/domain"
@@ -84,19 +86,27 @@ func (a *App) reopenSession(existing domain.Session) domain.ActionResult {
 		a.emit("sessions:updated", a.listSessions())
 	}
 	sessionEnv := terminal.SessionID()
+	workingDir := existing.WorkingDir
+	worktreePath := existing.WorktreePath
+	if existing.ProjectID == domain.ConversationProjectID {
+		worktreePath = ""
+		if home, err := os.UserHomeDir(); err == nil {
+			workingDir = filepath.Clean(home)
+		}
+	}
 	env := map[string]string{
 		domain.SessionEnvironmentKey: sessionEnv,
 		"SIWAP_HARNESS_ID":           existing.HarnessID,
 		"SIWAP_PROJECT_ID":           existing.ProjectID,
 	}
-	if existing.WorktreePath != "" {
-		env["SIWAP_WORKTREE_PATH"] = existing.WorktreePath
+	if worktreePath != "" {
+		env["SIWAP_WORKTREE_PATH"] = worktreePath
 	}
 	result, err := a.terminals.LaunchWithProfiles(terminal.LaunchRequest{
 		AdapterID:   existing.AdapterID,
 		Title:       terminalWindowTitle(sessionEnv),
 		Command:     existing.Command,
-		WorkingDir:  existing.WorkingDir,
+		WorkingDir:  workingDir,
 		Environment: env,
 		Background:  false,
 	}, a.config.ListTerminalProfiles())
@@ -135,13 +145,25 @@ func (a *App) prepareLaunch(req session.LaunchRequest) session.LaunchRequest {
 	if req.ProjectID == "" {
 		if selected, ok := a.projects.Selected(); ok {
 			req.ProjectID = selected.ID
+		} else if prefs.SelectedProjectID == domain.ConversationProjectID {
+			req.ProjectID = domain.ConversationProjectID
 		}
 	}
 	project, hasProject := a.resolveProject(req.ProjectID)
+	isConversation := req.ProjectID == domain.ConversationProjectID
+	if isConversation {
+		req.WorktreePath = ""
+		req.WorkingDir = ""
+		home, err := os.UserHomeDir()
+		if err == nil {
+			req.WorkingDir = filepath.Clean(home)
+		}
+		hasProject = false
+	}
 	if req.WorkingDir == "" && hasProject {
 		req.WorkingDir = project.Path
 	}
-	if req.WorktreePath != "" {
+	if !isConversation && req.WorktreePath != "" {
 		req.WorkingDir = req.WorktreePath
 	}
 	if req.HarnessID == "" {

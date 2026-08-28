@@ -21,9 +21,9 @@ defineProps<{
   enabledHarnesses: Harness[]
   displayedSessions: Session[]
   selectedSessionId: string
-  isAllProjectsSelected: boolean
+  selectedProjectId: string
+  expandedProjectIds: string[]
   projectName: (project: Project) => string
-  basename: (path: string) => string
   harnessName: (id: string) => string
   terminalName: (id: string) => string
 }>()
@@ -39,21 +39,18 @@ const emit = defineEmits<{
   'focus-session': [id: string]
   'close-session': [id: string]
   'clear-sessions': []
+  'toggle-project-pin': [id: string]
+  'update-expanded-projects': [ids: string[]]
 }>()
 </script>
 
 <template>
   <MainContextStack
     :preferences="preferences"
-    :projects="projects"
     :selected-project="selectedProject"
     :selected-worktree-path="selectedWorktreePath"
     :current-worktrees="currentWorktrees"
     :launchable-adapters="launchableAdapters"
-    :project-name="projectName"
-    :basename="basename"
-    @select-project="emit('select-project', $event)"
-    @add-project="emit('add-project')"
     @update:selected-worktree-path="emit('update:selected-worktree-path', $event)"
     @add-worktree="emit('add-worktree')"
     @change-default-adapter="emit('change-default-adapter', $event)"
@@ -69,12 +66,17 @@ const emit = defineEmits<{
     :sessions="displayedSessions"
     :projects="projects"
     :selected-session-id="selectedSessionId"
-    :group-by-project="isAllProjectsSelected"
+    :selected-project-id="selectedProjectId"
+    :expanded-project-ids="expandedProjectIds"
     :project-name="projectName"
     :harness-name="harnessName"
     :terminal-name="terminalName"
     @focus="emit('focus-session', $event)"
     @close="emit('close-session', $event)"
     @clear-sessions="emit('clear-sessions')"
+    @select-project="emit('select-project', $event)"
+    @add-project="emit('add-project')"
+    @toggle-project-pin="emit('toggle-project-pin', $event)"
+    @update-expanded-projects="emit('update-expanded-projects', $event)"
   />
 </template>

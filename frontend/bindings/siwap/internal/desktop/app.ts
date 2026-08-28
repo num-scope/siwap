@@ -342,6 +342,15 @@ export function ShowWindow(): $CancellablePromise<domain$0.ActionResult> {
 }
 
 /**
+ * ToggleProjectPin 切换项目置顶状态并刷新前端数据
+ */
+export function ToggleProjectPin(id: string): $CancellablePromise<domain$0.Project> {
+    return $Call.ByID(538411287, id).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * UpdateHarness 更新助手配置并广播最新列表
  */
 export function UpdateHarness(next: domain$0.Harness): $CancellablePromise<domain$0.Harness> {

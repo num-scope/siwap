@@ -121,6 +121,13 @@ func (a *App) SetDefaultProject(id string) (domain.Project, error) {
 	return project, err
 }
 
+// ToggleProjectPin 切换项目置顶状态并刷新前端数据
+func (a *App) ToggleProjectPin(id string) (domain.Project, error) {
+	project, err := a.projects.TogglePin(id)
+	a.emit("projects:updated", a.projects.List())
+	return project, err
+}
+
 // ReorderProjects 重排项目列表并刷新前端数据
 func (a *App) ReorderProjects(ids []string) ([]domain.Project, error) {
 	projects, err := a.projects.Reorder(ids)

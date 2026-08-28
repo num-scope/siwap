@@ -5,10 +5,11 @@ import {
   ReorderProjects,
   SelectProject,
   SetDefaultProject,
+  ToggleProjectPin,
 } from '../../bindings/siwap/internal/desktop/app'
 import type { Preferences, Project } from '../domain/types'
 import type { SettingsSection } from '../domain/settings'
-import { ALL_PROJECTS_SCOPE_ID, isAllProjectsScope } from '../domain/projectScope'
+import { CONVERSATIONS_SCOPE_ID } from '../domain/projectScope'
 
 type Run = <T>(label: string, fn: () => Promise<T>) => Promise<T | undefined>
 type Translate = (key: string, named?: Record<string, unknown>) => string
@@ -19,7 +20,6 @@ export function useProjectActions(options: {
   preferences: Ref<Preferences>
   projects: Ref<Project[]>
   selectedWorktreePath: Ref<string>
-  selectedSessionId: Ref<string>
   settingsSection: Ref<SettingsSection>
   run: Run
   t: Translate
@@ -32,7 +32,6 @@ export function useProjectActions(options: {
     preferences,
     projects,
     selectedWorktreePath,
-    selectedSessionId,
     settingsSection,
     run,
     t,
@@ -52,6 +51,11 @@ export function useProjectActions(options: {
       () => ChooseProjectDirectory() as unknown as Promise<Project>,
     )
     if (!created) return
+    const selected = await run(
+      'action.switchProject',
+      () => SelectProject(created.id) as unknown as Promise<Project>,
+    )
+    if (selected) preferences.value.selectedProjectId = selected.id
     settingsSection.value = 'projects'
   }
 
@@ -60,19 +64,24 @@ export function useProjectActions(options: {
       void openSettings('projects')
       return
     }
+    const previousId = preferences.value.selectedProjectId
+    // 更新本地上下文后再请求后端，避免展开状态保存请求带回旧项目
+    preferences.value.selectedProjectId = id
     const selected = await run(
       'action.switchProject',
       () => SelectProject(id) as unknown as Promise<Project>,
     )
-    if (isAllProjectsScope(id)) {
-      preferences.value.selectedProjectId = ALL_PROJECTS_SCOPE_ID
+    if (id === CONVERSATIONS_SCOPE_ID) {
+      preferences.value.selectedProjectId = CONVERSATIONS_SCOPE_ID
     } else {
-      if (!selected) return
+      if (!selected) {
+        preferences.value.selectedProjectId = previousId
+        return
+      }
       preferences.value.selectedProjectId = selected.id
     }
-    // 项目切换后 worktree 和会话选择都不再沿用，具体列表由后端事件同步
+    // 项目切换后只重置工作树上下文，会话列表保持全局可见
     selectedWorktreePath.value = ''
-    selectedSessionId.value = ''
     preserveSessionSelection()
   }
 
@@ -83,12 +92,23 @@ export function useProjectActions(options: {
     )
   }
 
+  async function toggleProjectPin(id: string) {
+    const updated = await run(
+      'action.toggleProjectPin',
+      () => ToggleProjectPin(id) as unknown as Promise<Project>,
+    )
+    if (updated) {
+      projects.value = projects.value.map((project) =>
+        project.id === updated.id ? { ...project, isPinned: updated.isPinned } : project,
+      )
+    }
+  }
+
   async function removeProject(project: Project) {
     if (!(await confirm(removeProjectPrompt(projectName(project))))) return
     await run('action.removeProject', () => RemoveProject(project.id))
     if (preferences.value.selectedProjectId === project.id) {
       selectedWorktreePath.value = ''
-      selectedSessionId.value = ''
     }
   }
 
@@ -104,6 +124,7 @@ export function useProjectActions(options: {
     chooseProjectDirectory,
     selectProject,
     setDefaultProject,
+    toggleProjectPin,
     removeProject,
     reorderProjects,
   }

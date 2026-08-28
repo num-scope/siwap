@@ -1,10 +1,11 @@
 import type { Harness, Preferences, TerminalProfile } from './types'
-import { ALL_PROJECTS_SCOPE_ID } from './projectScope'
+import { CONVERSATIONS_SCOPE_ID } from './projectScope'
 
 /** fallbackPreferences 是前端启动阶段的兜底配置，真实配置以后端返回为准 */
 export const fallbackPreferences: Preferences = {
-  selectedProjectId: ALL_PROJECTS_SCOPE_ID,
+  selectedProjectId: CONVERSATIONS_SCOPE_ID,
   defaultProjectId: '',
+  expandedProjectIds: [],
   language: 'zh-CN',
   appearance: 'system',
   defaultAdapterId: 'auto',
@@ -32,6 +33,7 @@ export function normalizePreferences(input?: Partial<Preferences>): Preferences 
   return {
     ...fallbackPreferences,
     ...input,
+    expandedProjectIds: input?.expandedProjectIds ?? [],
     terminalOrder: input?.terminalOrder ?? [],
     disabledTerminalIds: input?.disabledTerminalIds ?? [],
     harnessOrder: input?.harnessOrder ?? [],

@@ -44,7 +44,7 @@ import { useSessionActions } from './composables/useSessionActions'
 import { useSessionSelection } from './composables/useSessionSelection'
 import { useTerminalActions } from './composables/useTerminalActions'
 import { useWorktreeActions } from './composables/useWorktreeActions'
-import { ALL_PROJECTS_SCOPE_ID, isAllProjectsScope } from './domain/projectScope'
+import { CONVERSATIONS_SCOPE_ID } from './domain/projectScope'
 
 const preferences = ref<Preferences>({ ...fallbackPreferences })
 const harnesses = ref<Harness[]>([])
@@ -66,6 +66,7 @@ const worktreePathDraft = ref('')
 const worktreeCreateOpen = ref(false)
 const terminalProfileOpen = ref(false)
 const profileDraft = ref<TerminalProfile>(emptyProfile())
+const expandedProjectIds = ref<string[]>([])
 const platform = ref('')
 const confirmDialog = ref({ open: false, description: '', title: '', confirmLabel: '' })
 
@@ -83,23 +84,19 @@ let offSessions: (() => void) | undefined
 let offWorktrees: (() => void) | undefined
 let preserveSessionSelection: () => void = () => {}
 let confirmResolver: ((value: boolean) => void) | undefined
+let expandedProjectSave = Promise.resolve()
+let expandedProjectSavePending = 0
+let expandedProjectRevision = 0
 
-const isAllProjectsSelected = computed(() =>
-  isAllProjectsScope(preferences.value.selectedProjectId),
-)
 const selectedProject = computed(() =>
-  isAllProjectsSelected.value
-    ? undefined
-    : projects.value.find((project) => project.id === preferences.value.selectedProjectId),
+  projects.value.find((project) => project.id === preferences.value.selectedProjectId),
 )
-const selectedProjectId = computed(() => selectedProject.value?.id ?? '')
+const selectedProjectId = computed(() => preferences.value.selectedProjectId)
 const settingsWorktreeProject = computed(() =>
   projects.value.find((project) => project.id === settingsWorktreeProjectId.value),
 )
 const currentWorktrees = computed(() =>
-  isAllProjectsSelected.value
-    ? []
-    : worktrees.value.filter((item) => item.projectId === selectedProjectId.value),
+  worktrees.value.filter((item) => item.projectId === selectedProjectId.value),
 )
 const canCreateWorktree = computed(() =>
   Boolean(settingsWorktreeProject.value && worktreeBranches.value.length > 0),
@@ -108,20 +105,12 @@ const enabledHarnesses = computed(() => harnesses.value.filter((h) => h.enabled)
 const launchableAdapters = computed(() =>
   adapters.value.filter((adapter) => adapter.id === 'auto' || adapter.enabled),
 )
-const displayedSessions = computed(() =>
-  sessions.value.filter((session) => {
-    if (isAllProjectsSelected.value) return true
-    if (!selectedProjectId.value) return false
-    if (selectedProjectId.value && session.projectId !== selectedProjectId.value) return false
-    const sessionWorktree = session.worktreePath || ''
-    return sessionWorktree === selectedWorktreePath.value
-  }),
-)
+const displayedSessions = computed(() => sessions.value)
 const selectedSession = computed(() =>
   displayedSessions.value.find((session) => session.id === selectedSessionId.value),
 )
 
-const { basename, projectName, harnessName, terminalName, terminalDisplayName, availabilityText } =
+const { projectName, harnessName, terminalName, terminalDisplayName, availabilityText } =
   useDisplayFormatters({ t, projects, harnesses, adapters, worktrees })
 
 function confirmAction(description: string, title = '', confirmLabel = '') {
@@ -143,6 +132,7 @@ async function refreshBootstrap() {
   if (!data) return
   platform.value = data.platform || ''
   preferences.value = normalizePreferences(data.preferences)
+  expandedProjectIds.value = [...preferences.value.expandedProjectIds]
   projects.value = data.projects ?? []
   harnesses.value = (data.harnesses ?? []).map(normalizeHarness)
   terminalProfiles.value = data.terminalProfiles ?? []
@@ -150,7 +140,7 @@ async function refreshBootstrap() {
   sessions.value = data.sessions ?? []
   worktrees.value = data.worktrees ?? []
   if (!preferences.value.selectedProjectId)
-    preferences.value.selectedProjectId = ALL_PROJECTS_SCOPE_ID
+    preferences.value.selectedProjectId = CONVERSATIONS_SCOPE_ID
   if (!preferences.value.defaultAdapterId) preferences.value.defaultAdapterId = 'auto'
   await refreshWorktreeBranches()
   preserveSessionSelection()
@@ -243,6 +233,29 @@ const { savePreferences, changePreference, resetPreferences } = usePreferencesAc
   confirm: confirmAction,
 })
 
+function updateExpandedProjects(ids: string[]) {
+  const nextIds = [...new Set(ids)]
+  expandedProjectIds.value = nextIds
+  preferences.value.expandedProjectIds = nextIds
+  const revision = ++expandedProjectRevision
+  expandedProjectSavePending += 1
+  expandedProjectSave = expandedProjectSave
+    .catch(() => {})
+    .then(async () => {
+      await savePreferences({ ...preferences.value, expandedProjectIds: nextIds })
+      if (revision === expandedProjectRevision) {
+        preferences.value.expandedProjectIds = [...expandedProjectIds.value]
+      }
+    })
+    .finally(() => {
+      expandedProjectSavePending -= 1
+      if (expandedProjectSavePending === 0 && revision === expandedProjectRevision) {
+        expandedProjectRevision = 0
+      }
+    })
+    .catch(() => {})
+}
+
 const {
   changeDefaultAdapter,
   toggleAdapter,
@@ -270,20 +283,33 @@ const { saveAssistant, reorderHarnesses } = useAssistantActions({
   run,
 })
 
-const { chooseProjectDirectory, selectProject, setDefaultProject, removeProject, reorderProjects } =
-  useProjectActions({
-    preferences,
-    projects,
-    selectedWorktreePath,
-    selectedSessionId,
-    settingsSection,
-    run,
-    t,
-    preserveSessionSelection: () => preserveSessionSelection(),
-    openSettings,
-    projectName,
-    confirm: confirmAction,
-  })
+const {
+  chooseProjectDirectory,
+  selectProject,
+  setDefaultProject,
+  toggleProjectPin,
+  removeProject,
+  reorderProjects,
+} = useProjectActions({
+  preferences,
+  projects,
+  selectedWorktreePath,
+  settingsSection,
+  run,
+  t,
+  preserveSessionSelection: () => preserveSessionSelection(),
+  openSettings,
+  projectName,
+  confirm: confirmAction,
+})
+
+async function selectWorktree(item: Worktree) {
+  if (item.projectId !== preferences.value.selectedProjectId) {
+    await selectProject(item.projectId)
+    if (preferences.value.selectedProjectId !== item.projectId) return
+  }
+  selectedWorktreePath.value = item.isMain ? '' : item.path
+}
 
 const { openWorktreeCreate, closeWorktreeCreate, createWorktree, deleteWorktree } =
   useWorktreeActions({
@@ -303,8 +329,28 @@ const { openWorktreeCreate, closeWorktreeCreate, createWorktree, deleteWorktree 
     confirm: confirmAction,
   })
 
+async function openWorktreeCreateFromMain() {
+  if (!selectedProject.value) {
+    actionMessage.value = t('project.selectFirst')
+    return
+  }
+  settingsWorktreeProjectId.value = selectedProjectId.value
+  await openWorktreeCreate()
+  if (!worktreeCreateOpen.value) return
+  settingsSection.value = 'worktrees'
+  if (isSettingsWindow.value || !hasWailsRuntime()) {
+    settingsOpen.value = true
+    return
+  }
+  await run(
+    'action.openSettings',
+    () => OpenSettingsSection('worktrees:create') as unknown as Promise<ActionResult>,
+  )
+}
+
 const { launchHarness, focusSession, closeSession, clearSessions } = useSessionActions({
   selectedProject,
+  selectedProjectId,
   selectedWorktreePath,
   selectedSessionId,
   sessions,
@@ -336,31 +382,6 @@ function closeSettings() {
   settingsOpen.value = false
 }
 
-async function openWorktreeCreateFromMain() {
-  if (!selectedProject.value) {
-    actionMessage.value = t('project.selectFirst')
-    return
-  }
-  const branches = await listWorktreeBranches(selectedProjectId.value)
-  if (branches.branches.length === 0) {
-    actionMessage.value = t('worktree.gitRequired')
-    return
-  }
-  settingsWorktreeProjectId.value = selectedProjectId.value
-  worktreeBranches.value = branches.branches
-  baseBranchDraft.value = branches.defaultBaseBranch
-  if (isSettingsWindow.value || !hasWailsRuntime()) {
-    settingsSection.value = 'worktrees'
-    settingsOpen.value = true
-    worktreeCreateOpen.value = true
-    return
-  }
-  await run(
-    'action.openSettings',
-    () => OpenSettingsSection('worktrees:create') as unknown as Promise<ActionResult>,
-  )
-}
-
 function hasWailsRuntime() {
   return (
     typeof window !== 'undefined' &&
@@ -377,6 +398,7 @@ async function applySettingsPayload(payload?: string) {
     settingsSection.value = section as SettingsSection
   }
   if (section === 'worktrees' && action === 'create') {
+    if (!selectedProject.value) return
     settingsWorktreeProjectId.value = selectedProjectId.value
     await refreshWorktreeBranches()
     worktreeCreateOpen.value = true
@@ -416,7 +438,7 @@ async function initializeApp() {
     if (isSettingsWindow.value) settingsOpen.value = true
   }
   await refreshBootstrap()
-  if (worktreeCreateOpen.value && selectedProjectId.value) {
+  if (worktreeCreateOpen.value && selectedProject.value) {
     settingsWorktreeProjectId.value = selectedProjectId.value
     await refreshWorktreeBranches()
   }
@@ -430,7 +452,13 @@ onMounted(() => {
       if (isSettingsWindow.value) settingsOpen.value = true
     })
     offPreferences = Events.On('preferences:updated', (event) => {
-      preferences.value = normalizePreferences(event.data as Partial<Preferences>)
+      const next = normalizePreferences(event.data as Partial<Preferences>)
+      if (expandedProjectSavePending > 0) {
+        next.expandedProjectIds = [...expandedProjectIds.value]
+      } else {
+        expandedProjectIds.value = [...next.expandedProjectIds]
+      }
+      preferences.value = next
     })
     offProjects = Events.On('projects:updated', (event) => {
       void syncProjects((event.data as Project[]) || [])
@@ -498,9 +526,9 @@ onBeforeUnmount(() => {
       :enabled-harnesses="enabledHarnesses"
       :displayed-sessions="displayedSessions"
       :selected-session-id="selectedSessionId"
-      :is-all-projects-selected="isAllProjectsSelected"
+      :selected-project-id="selectedProjectId"
+      :expanded-project-ids="expandedProjectIds"
       :project-name="projectName"
-      :basename="basename"
       :harness-name="harnessName"
       :terminal-name="terminalName"
       @select-project="selectProject"
@@ -513,6 +541,8 @@ onBeforeUnmount(() => {
       @focus-session="focusSession"
       @close-session="closeSession"
       @clear-sessions="clearSessions"
+      @toggle-project-pin="toggleProjectPin"
+      @update-expanded-projects="updateExpandedProjects"
     />
 
     <SettingsWindow
@@ -549,14 +579,14 @@ onBeforeUnmount(() => {
       @reorder-terminals="reorderTerminals"
       @reorder-harnesses="reorderHarnesses"
       @set-default-project="setDefaultProject"
+      @toggle-project-pin="toggleProjectPin"
       @remove-project="removeProject"
       @update-settings-worktree-project="changeSettingsWorktreeProject"
       @open-worktree-create="openWorktreeCreate"
       @close-worktree-create="closeWorktreeCreate"
       @create-worktree="createWorktree"
       @delete-worktree="deleteWorktree"
-      @set-default-worktree="selectedWorktreePath = $event"
-      @update-selected-worktree="selectedWorktreePath = $event"
+      @select-worktree="selectWorktree"
       @update-branch-draft="branchDraft = $event"
       @update-base-branch-draft="baseBranchDraft = $event"
       @update-worktree-path-draft="worktreePathDraft = $event"

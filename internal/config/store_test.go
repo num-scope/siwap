@@ -182,6 +182,35 @@ func TestUpdatePreferencesCanClearSavedWindowPosition(t *testing.T) {
 	}
 }
 
+// TestUpdatePreferencesPersistsExpandedProjectIDs 验证分组展开状态可保存并恢复
+func TestUpdatePreferencesPersistsExpandedProjectIDs(t *testing.T) {
+	store := testStore(t)
+	store.config.Projects = []domain.Project{{ID: "project-a", Path: t.TempDir(), IsDefault: true}}
+	store.config.Preferences.DefaultProjectID = "project-a"
+	prefs := store.Preferences()
+	prefs.ExpandedProjectIDs = []string{"project-a", domain.ConversationProjectID}
+	updated, err := store.UpdatePreferences(prefs)
+	if err != nil {
+		t.Fatalf("saving expanded project ids returned error: %v", err)
+	}
+	if len(updated.ExpandedProjectIDs) != 2 || updated.ExpandedProjectIDs[0] != "project-a" || updated.ExpandedProjectIDs[1] != domain.ConversationProjectID {
+		t.Fatalf("expanded project ids were not returned: %#v", updated.ExpandedProjectIDs)
+	}
+
+	reloaded := store.Preferences()
+	if len(reloaded.ExpandedProjectIDs) != 2 || reloaded.ExpandedProjectIDs[0] != "project-a" || reloaded.ExpandedProjectIDs[1] != domain.ConversationProjectID {
+		t.Fatalf("expanded project ids were not persisted: %#v", reloaded.ExpandedProjectIDs)
+	}
+
+	fromDisk := &Store{path: store.path, config: defaultConfig()}
+	if err := fromDisk.Load(); err != nil {
+		t.Fatalf("reloading expanded project ids returned error: %v", err)
+	}
+	if got := fromDisk.Preferences().ExpandedProjectIDs; len(got) != 2 || got[0] != "project-a" || got[1] != domain.ConversationProjectID {
+		t.Fatalf("expanded project ids were not restored from disk: %#v", got)
+	}
+}
+
 // TestNormalizeProjectsUsesDefaultInsteadOfAllProjectsScope 验证对应功能行为
 func TestNormalizeProjectsUsesDefaultInsteadOfAllProjectsScope(t *testing.T) {
 	cfg := defaultConfig()
@@ -198,6 +227,22 @@ func TestNormalizeProjectsUsesDefaultInsteadOfAllProjectsScope(t *testing.T) {
 	}
 	if cfg.Preferences.DefaultProjectID != "project-a" {
 		t.Fatalf("default project should remain real project, got %q", cfg.Preferences.DefaultProjectID)
+	}
+}
+
+// TestNormalizeProjectsPreservesConversationScope 验证有项目时对话分组仍可作为当前选择
+func TestNormalizeProjectsPreservesConversationScope(t *testing.T) {
+	cfg := defaultConfig()
+	cfg.Projects = []domain.Project{
+		{ID: "project-a", Path: filepath.Join(t.TempDir(), "project-a"), IsDefault: true},
+	}
+	cfg.Preferences.DefaultProjectID = "project-a"
+	cfg.Preferences.SelectedProjectID = domain.ConversationProjectID
+
+	normalizeProjects(&cfg)
+
+	if cfg.Preferences.SelectedProjectID != domain.ConversationProjectID {
+		t.Fatalf("conversation scope should remain selected, got %q", cfg.Preferences.SelectedProjectID)
 	}
 }
 
@@ -255,6 +300,35 @@ func TestSelectProjectSupportsAllProjectsScope(t *testing.T) {
 	}
 	if got := store.Preferences().SelectedProjectID; got != AllProjectsScopeID {
 		t.Fatalf("selected project id should be all-projects scope, got %q", got)
+	}
+}
+
+// TestToggleProjectPinPersistsState 验证项目置顶状态可切换并保存
+func TestToggleProjectPinPersistsState(t *testing.T) {
+	store := testStore(t)
+	projectDir := t.TempDir()
+	project, err := store.AddProject(projectDir, "")
+	if err != nil {
+		t.Fatalf("AddProject returned error: %v", err)
+	}
+	if project.IsPinned {
+		t.Fatal("new project should not be pinned")
+	}
+
+	updated, err := store.ToggleProjectPin(project.ID)
+	if err != nil {
+		t.Fatalf("ToggleProjectPin returned error: %v", err)
+	}
+	if !updated.IsPinned || !store.ListProjects()[0].IsPinned {
+		t.Fatal("project should be pinned after first toggle")
+	}
+
+	updated, err = store.ToggleProjectPin(project.ID)
+	if err != nil {
+		t.Fatalf("ToggleProjectPin second call returned error: %v", err)
+	}
+	if updated.IsPinned || store.ListProjects()[0].IsPinned {
+		t.Fatal("project should be unpinned after second toggle")
 	}
 }
 

@@ -9,36 +9,22 @@ import {
   SelectValue,
 } from '../ui/select'
 import type { Preferences, Project, TerminalAdapter, Worktree } from '../../domain/types'
-import { ALL_PROJECTS_SCOPE_ID } from '../../domain/projectScope'
 
 const props = defineProps<{
   preferences: Preferences
-  projects: Project[]
   selectedProject?: Project
   selectedWorktreePath: string
   currentWorktrees: Worktree[]
   launchableAdapters: TerminalAdapter[]
-  projectName: (project: Project) => string
-  basename: (path: string) => string
 }>()
 
 const emit = defineEmits<{
-  'select-project': [id: string]
-  'add-project': []
   'update:selected-worktree-path': [path: string]
   'add-worktree': []
   'change-default-adapter': [id: string]
 }>()
 
 const { t } = useI18n({ useScope: 'global' })
-
-function onProjectChange(value: string) {
-  if (value === '__add_project') {
-    emit('add-project')
-    return
-  }
-  emit('select-project', value)
-}
 
 function onWorktreeChange(value: string) {
   if (value === '__add_worktree') {
@@ -51,28 +37,6 @@ function onWorktreeChange(value: string) {
 
 <template>
   <section class="grid gap-2.5 px-6 pt-3.5 pb-2" :aria-label="t('main.launchContext')">
-    <div class="grid gap-1.5">
-      <span id="project-select-label" class="text-sm font-medium text-muted-foreground">{{
-        t('nav.projects')
-      }}</span>
-      <Select
-        :model-value="preferences.selectedProjectId"
-        @update:model-value="onProjectChange(String($event))"
-      >
-        <SelectTrigger aria-labelledby="project-select-label">
-          <SelectValue :placeholder="t('project.noneSelected')" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem :value="ALL_PROJECTS_SCOPE_ID">{{ t('project.allProjects') }}</SelectItem>
-          <SelectItem v-for="project in projects" :key="project.id" :value="project.id">
-            {{ props.projectName(project) }}
-          </SelectItem>
-          <SelectSeparator v-if="projects.length > 0" />
-          <SelectItem value="__add_project">{{ t('project.addEllipsis') }}</SelectItem>
-        </SelectContent>
-      </Select>
-    </div>
-
     <div class="grid gap-1.5">
       <span id="worktree-select-label" class="text-sm font-medium text-muted-foreground">{{
         t('nav.worktrees')
@@ -88,14 +52,13 @@ function onWorktreeChange(value: string) {
         <SelectContent>
           <SelectItem value="__project">{{ t('worktree.projectDirectory') }}</SelectItem>
           <SelectItem v-for="item in currentWorktrees" :key="item.id" :value="item.path">
-            {{ item.branch || props.basename(item.path) }}
+            {{ item.branch || item.path }}
           </SelectItem>
           <SelectSeparator />
           <SelectItem value="__add_worktree">{{ t('worktree.addEllipsis') }}</SelectItem>
         </SelectContent>
       </Select>
     </div>
-
     <div class="grid gap-1.5">
       <span id="terminal-select-label" class="text-sm font-medium text-muted-foreground">{{
         t('nav.terminal')
