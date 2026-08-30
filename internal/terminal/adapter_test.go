@@ -162,13 +162,27 @@ func TestWindowsTerminalArgsKeepTabOpenInWorkingDirectory(t *testing.T) {
 	}
 
 	got := windowsTerminalArgs(req, "cmd.exe")
-	want := []string{"-w", "0", "new-tab", "--title", "Claude Code", "--startingDirectory", `C:\Users\c\My Project`, "cmd.exe", "/K", "claude"}
+	want := []string{"-w", "new", "--title", "Claude Code", "--startingDirectory", `C:\Users\c\My Project`, "--", "cmd.exe", "/K", "claude"}
 	if len(got) != len(want) {
 		t.Fatalf("len=%d want %d: %#v", len(got), len(want), got)
 	}
 	for i := range want {
 		if got[i] != want[i] {
 			t.Fatalf("arg %d=%q want %q; all=%#v", i, got[i], want[i], got)
+		}
+	}
+}
+
+// TestWindowsShellCommandArgsKeepPowerShellOpen 验证 PowerShell 使用 -NoExit 而不是 cmd 的 /K
+func TestWindowsShellCommandArgsKeepPowerShellOpen(t *testing.T) {
+	got := windowsShellCommandArgs(`C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`, "claude")
+	want := []string{`C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`, "-NoExit", "-Command", "claude"}
+	if len(got) != len(want) {
+		t.Fatalf("len=%d want %d: %#v", len(got), len(want), got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("arg %d=%q want %q", i, got[i], want[i])
 		}
 	}
 }

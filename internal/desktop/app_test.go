@@ -326,6 +326,19 @@ func TestParseShortcut(t *testing.T) {
 	}
 }
 
+// TestWailsAccelerator 验证菜单加速键转换
+func TestWailsAccelerator(t *testing.T) {
+	if got := wailsAccelerator("Control+Command+S"); got != "Ctrl+Cmd+s" {
+		t.Fatalf("wailsAccelerator default = %q", got)
+	}
+	if got := wailsAccelerator("Alt+Shift+Space"); got != "Alt+Shift+space" {
+		t.Fatalf("wailsAccelerator space = %q", got)
+	}
+	if got := wailsAccelerator("Command"); got != "" {
+		t.Fatalf("modifier-only shortcut should be empty, got %q", got)
+	}
+}
+
 // TestApplyTemplate 验证对应功能行为
 func TestApplyTemplate(t *testing.T) {
 	request := session.LaunchRequest{
@@ -355,6 +368,9 @@ func TestNilWindowActionsDoNotPanic(t *testing.T) {
 	}
 	if result := app.toggleWindow(); result.OK || result.Status != "missing" {
 		t.Fatalf("ToggleWindow without Wails window = %+v", result)
+	}
+	if result := app.summonWindow(); result.OK || result.Status != "missing" {
+		t.Fatalf("summonWindow without Wails window = %+v", result)
 	}
 	if app.settingsWindowIsVisible() {
 		t.Fatal("nil settings window should not be visible")

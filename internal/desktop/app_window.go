@@ -37,6 +37,8 @@ func (a *App) HideWindow() domain.ActionResult {
 	return a.hideWindowLocked()
 }
 
+const summonDebounce = 250 * time.Millisecond
+
 // toggleWindow 在状态栏图标点击时显示或隐藏主窗口
 func (a *App) toggleWindow() domain.ActionResult {
 	a.windowActionMu.Lock()
@@ -48,6 +50,24 @@ func (a *App) toggleWindow() domain.ActionResult {
 		return a.hideWindowLocked()
 	}
 	return a.showWindowLocked()
+}
+
+// summonWindow 由全局快捷键呼出或收起主窗口
+func (a *App) summonWindow() domain.ActionResult {
+	a.windowActionMu.Lock()
+	defer a.windowActionMu.Unlock()
+	now := time.Now().UnixMilli()
+	if now-a.lastSummonAt.Load() < summonDebounce.Milliseconds() {
+		return domain.ActionResult{OK: true, Status: "debounced", Message: "Summon ignored."}
+	}
+	a.lastSummonAt.Store(now)
+	if a.mainWindow == nil {
+		return domain.ActionResult{OK: false, Status: "missing", Message: "Wails window is not ready."}
+	}
+	if a.autoHidePeeked.Load() || !a.mainWindow.IsVisible() {
+		return a.showWindowLocked()
+	}
+	return a.hideWindowLocked()
 }
 
 // hideWindowLocked 在持锁状态下隐藏主窗口

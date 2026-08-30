@@ -117,10 +117,27 @@ func (a *App) ensureStatusItem() {
 	a.statusItem = item
 }
 
+// refreshStatusItemMenu 按当前呼出快捷键刷新状态栏菜单
+func (a *App) refreshStatusItemMenu() {
+	if a.statusItem == nil {
+		return
+	}
+	application.InvokeAsync(func() {
+		if a.statusItem == nil {
+			return
+		}
+		a.statusItem.SetMenu(a.statusItemMenu())
+	})
+}
+
 // statusItemMenu 构造状态栏图标右键菜单
 func (a *App) statusItemMenu() *application.Menu {
 	menu := a.desktop.Menu.New()
-	menu.Add(a.menuText("显示主窗口", "Show Main Window")).OnClick(func(*application.Context) {
+	showItem := menu.Add(a.menuText("显示主窗口", "Show Main Window"))
+	if accel := wailsAccelerator(a.config.Preferences().GlobalShortcut); accel != "" {
+		showItem.SetAccelerator(accel)
+	}
+	showItem.OnClick(func(*application.Context) {
 		_ = a.ShowWindow()
 	})
 	menu.Add(a.menuText("隐藏主窗口", "Hide Main Window")).OnClick(func(*application.Context) {

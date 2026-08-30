@@ -3,6 +3,7 @@ package desktop
 import (
 	"strings"
 
+	"github.com/wailsapp/wails/v3/pkg/application"
 	"golang.design/x/hotkey"
 
 	"siwap/internal/domain"
@@ -13,13 +14,23 @@ func (a *App) registerShortcut(shortcut string) {
 	if a.desktop == nil {
 		return
 	}
+	// Carbon 注册会 dispatch_sync 到主线程，必须在后台调用以免死锁
+	gen := a.hotkeyGeneration.Add(1)
+	go a.applyShortcut(shortcut, gen)
+}
+
+// applyShortcut 在后台线程注册全局快捷键
+func (a *App) applyShortcut(shortcut string, gen uint64) {
 	mods, key, ok := parseShortcut(shortcut)
-	if !ok {
-		a.unregisterShortcut()
-		return
-	}
 	a.hotkeyMu.Lock()
 	defer a.hotkeyMu.Unlock()
+	if gen != a.hotkeyGeneration.Load() {
+		return
+	}
+	if !ok {
+		a.unregisterShortcutLocked()
+		return
+	}
 	if a.hotkey != nil && a.hotkeyShortcut == shortcut {
 		return
 	}
@@ -29,25 +40,33 @@ func (a *App) registerShortcut(shortcut string) {
 		a.emit("shortcut:updated", domain.ActionResult{OK: false, Status: "failed", Message: err.Error()})
 		return
 	}
+	if gen != a.hotkeyGeneration.Load() {
+		_ = hk.Unregister()
+		return
+	}
 	stop := make(chan struct{})
 	a.hotkey = hk
 	a.hotkeyStop = stop
 	a.hotkeyShortcut = shortcut
 	a.emit("shortcut:updated", domain.ActionResult{OK: true, Status: "registered", Message: shortcut})
-	go func() {
+	a.refreshStatusItemMenu()
+	go func(hk *hotkey.Hotkey, stop chan struct{}) {
 		for {
 			select {
 			case <-hk.Keydown():
-				_ = a.ShowWindow()
+				application.InvokeAsync(func() {
+					_ = a.summonWindow()
+				})
 			case <-stop:
 				return
 			}
 		}
-	}()
+	}(hk, stop)
 }
 
 // unregisterShortcut 注销当前全局快捷键
 func (a *App) unregisterShortcut() {
+	a.hotkeyGeneration.Add(1)
 	a.hotkeyMu.Lock()
 	defer a.hotkeyMu.Unlock()
 	a.unregisterShortcutLocked()
@@ -113,4 +132,38 @@ func shortcutKey(token string) (hotkey.Key, bool) {
 	}
 	key, ok := keys[token]
 	return key, ok
+}
+
+// wailsAccelerator 将偏好快捷键转换为菜单加速键
+func wailsAccelerator(shortcut string) string {
+	parts := strings.FieldsFunc(shortcut, func(r rune) bool {
+		return r == '+' || r == ' ' || r == '-'
+	})
+	var mods []string
+	var key string
+	for _, part := range parts {
+		token := strings.ToLower(strings.TrimSpace(part))
+		if token == "" {
+			continue
+		}
+		switch token {
+		case "option", "alt":
+			mods = append(mods, "Alt")
+		case "ctrl", "control":
+			mods = append(mods, "Ctrl")
+		case "shift":
+			mods = append(mods, "Shift")
+		case "cmd", "command", "meta", "super", "win", "windows":
+			mods = append(mods, "Cmd")
+		default:
+			if key != "" {
+				return ""
+			}
+			key = token
+		}
+	}
+	if key == "" || len(mods) == 0 {
+		return ""
+	}
+	return strings.Join(append(mods, key), "+")
 }

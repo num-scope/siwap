@@ -110,6 +110,7 @@ func (s *Store) UpdatePreferences(next domain.Preferences) (domain.Preferences, 
 		prefs.HarnessOrder = append([]string(nil), next.HarnessOrder...)
 	}
 	prefs.GlobalShortcut = firstNonEmpty(next.GlobalShortcut, prefs.GlobalShortcut)
+	prefs.LaunchAtLogin = next.LaunchAtLogin
 	prefs.LaunchInBackground = next.LaunchInBackground
 	prefs.WorktreeBaseDir = next.WorktreeBaseDir
 	prefs.WorktreeLocation = firstNonEmpty(next.WorktreeLocation, prefs.WorktreeLocation)
@@ -642,6 +643,7 @@ func defaultConfig() domain.AppConfig {
 			DisabledTerminalIDs:     []string{},
 			HarnessOrder:            []string{},
 			GlobalShortcut:          defaultShortcut(),
+			LaunchAtLogin:           false,
 			LaunchInBackground:      false,
 			WorktreeBaseDir:         "",
 			WorktreeLocation:        "project-parent",
@@ -761,6 +763,7 @@ func mergePreferences(base domain.Preferences, loaded domain.Preferences) domain
 		base.HarnessOrder = append([]string(nil), loaded.HarnessOrder...)
 	}
 	base.GlobalShortcut = firstNonEmpty(loaded.GlobalShortcut, base.GlobalShortcut)
+	base.LaunchAtLogin = loaded.LaunchAtLogin
 	base.LaunchInBackground = loaded.LaunchInBackground
 	base.WorktreeBaseDir = loaded.WorktreeBaseDir
 	base.WorktreeLocation = firstNonEmpty(loaded.WorktreeLocation, base.WorktreeLocation)

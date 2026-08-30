@@ -14,6 +14,7 @@ export const fallbackPreferences: Preferences = {
   disabledTerminalIds: [],
   harnessOrder: [],
   globalShortcut: 'Control+Command+S',
+  launchAtLogin: false,
   launchInBackground: false,
   worktreeBaseDir: '',
   worktreeLocation: 'project-parent',

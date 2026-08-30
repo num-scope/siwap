@@ -39,14 +39,11 @@ function formatDelay(ms: number) {
   return Number.isInteger(seconds) ? `${seconds}s` : `${seconds}s`
 }
 
-function changeStringPreference(key: keyof Preferences, event: Event) {
-  emit('change-preference', key, (event.target as HTMLInputElement | HTMLSelectElement).value)
-}
-
 function handleShortcutKeydown(event: KeyboardEvent) {
+  if (event.key === 'Tab') return
+  event.preventDefault()
   const shortcut = shortcutFromKeyboardEvent(event)
   if (!shortcut) return
-  event.preventDefault()
   emit('change-preference', 'globalShortcut', shortcut)
 }
 
@@ -111,14 +108,23 @@ function normalizeShortcutKey(code: string, key: string) {
       <label class="grid gap-1.5 text-sm font-medium text-muted-foreground"
         >{{ t('settings.summonShortcut') }}
         <Input
-          :value="preferences.globalShortcut"
-          placeholder="Control+Command+S"
+          :model-value="preferences.globalShortcut"
+          :placeholder="t('settings.summonShortcutPlaceholder')"
+          class="cursor-pointer"
+          readonly
+          autocomplete="off"
           @keydown="handleShortcutKeydown"
-          @change="changeStringPreference('globalShortcut', $event)"
         />
       </label>
     </div>
     <div class="flex flex-col gap-3 py-1">
+      <label class="inline-flex cursor-pointer items-center gap-2.5 text-base"
+        ><Switch
+          :model-value="preferences.launchAtLogin"
+          @update:model-value="emit('change-preference', 'launchAtLogin', $event)"
+        />
+        {{ t('settings.launchAtLogin') }}</label
+      >
       <label
         v-if="platform === 'darwin'"
         class="inline-flex cursor-pointer items-center gap-2.5 text-base"

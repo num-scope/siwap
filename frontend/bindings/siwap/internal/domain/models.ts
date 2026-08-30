@@ -312,6 +312,7 @@ export class Preferences {
     "disabledTerminalIds": string[];
     "harnessOrder": string[];
     "globalShortcut": string;
+    "launchAtLogin": boolean;
     "launchInBackground": boolean;
     "worktreeBaseDir": string;
     "worktreeLocation": string;
@@ -361,6 +362,9 @@ export class Preferences {
         }
         if (!("globalShortcut" in $$source)) {
             this["globalShortcut"] = "";
+        }
+        if (!("launchAtLogin" in $$source)) {
+            this["launchAtLogin"] = false;
         }
         if (!("launchInBackground" in $$source)) {
             this["launchInBackground"] = false;

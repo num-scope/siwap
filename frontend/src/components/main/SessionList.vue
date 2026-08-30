@@ -1,13 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import {
-  ChatBubbleIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  PinTopIcon,
-  PlusIcon,
-} from '@radix-icons/vue'
+import { ChatBubbleIcon, PinTopIcon, PlusIcon } from '@radix-icons/vue'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -181,6 +175,18 @@ function toggleProject(id: string) {
   emit('update-expanded-projects', [...next])
 }
 
+function onProjectKeydown(event: KeyboardEvent, id: string) {
+  if (event.key === 'ArrowRight' && !isExpanded(id)) {
+    event.preventDefault()
+    toggleProject(id)
+    return
+  }
+  if (event.key === 'ArrowLeft' && isExpanded(id)) {
+    event.preventDefault()
+    toggleProject(id)
+  }
+}
+
 function sessionStatusLabel(session: Session) {
   if (session.status === 'launching') return t('session.statusLaunching')
   if (session.status === 'failed') return t('session.statusFailed')
@@ -241,46 +247,31 @@ function requestClearAll() {
             <PlusIcon class="size-4" />
           </button>
         </div>
-        <div
+        <button
           v-else-if="section.conversationSection"
-          class="group/project-row flex min-w-0 items-center gap-1 rounded-lg"
+          type="button"
+          class="flex min-w-0 select-none items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-sm font-medium tracking-tight outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
+          :class="selectedProjectId === CONVERSATIONS_SCOPE_ID && 'bg-accent'"
+          :aria-current="selectedProjectId === CONVERSATIONS_SCOPE_ID ? 'page' : undefined"
+          :aria-expanded="isExpanded(CONVERSATIONS_SCOPE_ID)"
+          :title="isExpanded(CONVERSATIONS_SCOPE_ID) ? t('project.collapse') : t('project.expand')"
+          @click="selectProject(CONVERSATIONS_SCOPE_ID)"
+          @dblclick.prevent="toggleProject(CONVERSATIONS_SCOPE_ID)"
+          @keydown="onProjectKeydown($event, CONVERSATIONS_SCOPE_ID)"
         >
-          <button
-            type="button"
-            class="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-sm font-medium tracking-tight outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
-            :class="selectedProjectId === CONVERSATIONS_SCOPE_ID && 'bg-accent'"
-            :aria-current="selectedProjectId === CONVERSATIONS_SCOPE_ID ? 'page' : undefined"
-            @click="selectProject(CONVERSATIONS_SCOPE_ID)"
+          <span
+            class="grid size-6 shrink-0 place-items-center rounded-md bg-foreground/10 text-muted-foreground"
+            aria-hidden="true"
           >
-            <span
-              class="grid size-6 shrink-0 place-items-center rounded-md bg-foreground/10 text-muted-foreground"
-              aria-hidden="true"
-            >
-              <ChatBubbleIcon class="size-4" />
-            </span>
-            <h2
-              :id="`session-section-${section.id}`"
-              class="min-w-0 truncate text-sm font-medium text-muted-foreground"
-            >
-              {{ section.label }}
-            </h2>
-          </button>
-          <button
-            type="button"
-            class="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 outline-none transition-opacity hover:bg-accent hover:text-foreground group-hover/project-row:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/40"
-            :title="
-              isExpanded(CONVERSATIONS_SCOPE_ID) ? t('project.collapse') : t('project.expand')
-            "
-            :aria-label="
-              isExpanded(CONVERSATIONS_SCOPE_ID) ? t('project.collapse') : t('project.expand')
-            "
-            :aria-expanded="isExpanded(CONVERSATIONS_SCOPE_ID)"
-            @click="toggleProject(CONVERSATIONS_SCOPE_ID)"
+            <ChatBubbleIcon class="size-4" />
+          </span>
+          <h2
+            :id="`session-section-${section.id}`"
+            class="min-w-0 truncate text-sm font-medium text-muted-foreground"
           >
-            <ChevronDownIcon v-if="isExpanded(CONVERSATIONS_SCOPE_ID)" class="size-4" />
-            <ChevronRightIcon v-else class="size-4" />
-          </button>
-        </div>
+            {{ section.label }}
+          </h2>
+        </button>
         <div
           v-for="group in section.groups"
           :key="group.id"
@@ -294,16 +285,36 @@ function requestClearAll() {
           >
             <button
               type="button"
-              class="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-sm font-medium tracking-tight outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
+              class="flex min-w-0 flex-1 select-none items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-sm font-medium tracking-tight outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
               :class="group.project.id === selectedProjectId && 'bg-accent'"
               :aria-current="group.project.id === selectedProjectId ? 'page' : undefined"
+              :aria-expanded="isExpanded(group.project.id)"
+              :title="isExpanded(group.project.id) ? t('project.collapse') : t('project.expand')"
               @click="selectProject(group.project.id)"
+              @dblclick.prevent="toggleProject(group.project.id)"
+              @keydown="onProjectKeydown($event, group.project.id)"
             >
               <span
                 class="grid size-6 shrink-0 place-items-center rounded-md bg-foreground/10 text-muted-foreground"
                 aria-hidden="true"
               >
                 <svg
+                  v-if="isExpanded(group.project.id)"
+                  viewBox="0 0 24 24"
+                  class="size-4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"
+                  />
+                </svg>
+                <svg
+                  v-else
                   viewBox="0 0 24 24"
                   class="size-4"
                   fill="none"
@@ -323,24 +334,12 @@ function requestClearAll() {
             </button>
             <button
               type="button"
-              class="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 outline-none transition-opacity hover:bg-accent hover:text-foreground group-hover/project-row:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/40"
-              :title="isExpanded(group.project.id) ? t('project.collapse') : t('project.expand')"
-              :aria-label="
-                isExpanded(group.project.id) ? t('project.collapse') : t('project.expand')
-              "
-              :aria-expanded="isExpanded(group.project.id)"
-              @click="toggleProject(group.project.id)"
-            >
-              <ChevronDownIcon v-if="isExpanded(group.project.id)" class="size-4" />
-              <ChevronRightIcon v-else class="size-4" />
-            </button>
-            <button
-              type="button"
               class="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 outline-none transition-opacity group-hover/project-row:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/40"
               :title="group.project.isPinned ? t('project.unpin') : t('project.pin')"
               :aria-label="group.project.isPinned ? t('project.unpin') : t('project.pin')"
               :aria-pressed="group.project.isPinned"
               @click.stop="emit('toggle-project-pin', group.project.id)"
+              @dblclick.stop
               @keydown.stop
             >
               <PinTopIcon

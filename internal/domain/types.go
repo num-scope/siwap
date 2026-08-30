@@ -36,6 +36,7 @@ type Preferences struct {
 	DisabledTerminalIDs     []string `json:"disabledTerminalIds"`
 	HarnessOrder            []string `json:"harnessOrder"`
 	GlobalShortcut          string   `json:"globalShortcut"`
+	LaunchAtLogin           bool     `json:"launchAtLogin"`
 	LaunchInBackground      bool     `json:"launchInBackground"`
 	WorktreeBaseDir         string   `json:"worktreeBaseDir"`
 	WorktreeLocation        string   `json:"worktreeLocation"`

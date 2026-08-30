@@ -141,6 +141,7 @@ func (s *Service) launchProfile(req LaunchRequest, profile domain.TerminalProfil
 	cmd := terminalProfileCommand(profile.ExecutablePath, args)
 	cmd.Env = mergeEnv(req.Environment)
 	cmd.Dir = req.WorkingDir
+	applyWindowsProcAttr(cmd)
 	if err := cmd.Start(); err != nil {
 		return LaunchResult{}, err
 	}
@@ -175,7 +176,9 @@ func (s *Service) Focus(session domain.Session) domain.ActionResult {
 		}
 	case "windows-terminal":
 		if runtime.GOOS == "windows" {
-			_ = exec.Command("powershell", "-NoProfile", "-Command", `(New-Object -ComObject WScript.Shell).AppActivate('Windows Terminal')`).Run()
+			focusCmd := exec.Command("powershell", "-NoProfile", "-Command", `(New-Object -ComObject WScript.Shell).AppActivate('Windows Terminal')`)
+			applyWindowsProcAttr(focusCmd)
+			_ = focusCmd.Run()
 			return domain.ActionResult{OK: true, Status: "best-effort", Message: "Requested Windows Terminal focus."}
 		}
 	}
@@ -241,6 +244,7 @@ func (s *Service) launchGhostty(req LaunchRequest) (LaunchResult, error) {
 	cmd := exec.Command("ghostty", ghosttyLaunchArgs(req, shell)...)
 	cmd.Env = env
 	cmd.Dir = req.WorkingDir
+	applyWindowsProcAttr(cmd)
 	if err := cmd.Start(); err != nil {
 		return LaunchResult{}, err
 	}
@@ -552,6 +556,7 @@ func (s *Service) launchWindowsTerminal(req LaunchRequest) (LaunchResult, error)
 	cmd := exec.Command("wt", windowsTerminalArgs(req, userShell())...)
 	cmd.Env = mergeEnv(req.Environment)
 	cmd.Dir = req.WorkingDir
+	applyWindowsProcAttr(cmd)
 	if err := cmd.Start(); err != nil {
 		return LaunchResult{}, err
 	}
@@ -560,7 +565,34 @@ func (s *Service) launchWindowsTerminal(req LaunchRequest) (LaunchResult, error)
 
 // windowsTerminalArgs 生成 Windows Terminal 启动参数
 func windowsTerminalArgs(req LaunchRequest, shell string) []string {
-	return []string{"-w", "0", "new-tab", "--title", req.Title, "--startingDirectory", req.WorkingDir, shell, "/K", req.Command}
+	// -w new 开独立窗口，命令作为该窗口的首个标签，避免 -w 0 new-tab 在无现有窗口时先开默认标签再多开一个
+	args := []string{
+		"-w", "new",
+		"--title", req.Title,
+		"--startingDirectory", req.WorkingDir,
+		"--",
+	}
+	return append(args, windowsShellCommandArgs(shell, req.Command)...)
+}
+
+// windowsBaseName 从 Windows 路径取出文件名，不依赖当前系统的路径分隔符
+func windowsBaseName(shell string) string {
+	shell = strings.ReplaceAll(shell, `\`, "/")
+	if i := strings.LastIndex(shell, "/"); i >= 0 {
+		return shell[i+1:]
+	}
+	return shell
+}
+
+// windowsShellCommandArgs 按 Windows shell 生成保持窗口不退出的启动参数
+func windowsShellCommandArgs(shell, command string) []string {
+	base := strings.TrimSuffix(strings.ToLower(windowsBaseName(shell)), ".exe")
+	switch base {
+	case "powershell", "pwsh", "powershell-preview":
+		return []string{shell, "-NoExit", "-Command", command}
+	default:
+		return []string{shell, "/K", command}
+	}
 }
 
 // launchLinuxTerminal 使用 Linux 桌面终端启动会话

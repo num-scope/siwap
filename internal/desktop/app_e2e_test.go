@@ -49,12 +49,16 @@ func TestAppEndToEndUserJourney(t *testing.T) {
 	prefs.AutoHideDelayMs = 500
 	prefs.AutoHideRevealDelayMs = 300
 	prefs.ShowDockIcon = true
+	prefs.LaunchAtLogin = true
 	updated, err := app.UpdatePreferences(prefs)
 	if err != nil {
 		t.Fatalf("UpdatePreferences: %v", err)
 	}
 	if updated.Language != "en" || !updated.AutoHideEnabled {
 		t.Fatalf("preferences not saved: %+v", updated)
+	}
+	if !updated.LaunchAtLogin {
+		t.Fatal("LaunchAtLogin should be saved")
 	}
 
 	reset := app.ResetSidebarWindow()

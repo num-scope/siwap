@@ -83,6 +83,7 @@ func Run(assets embed.FS) error {
 		service.restoreMainWindowGeometry()
 		service.showDockForForegroundWindow()
 		service.registerShortcut(service.config.Preferences().GlobalShortcut)
+		_ = service.applyLaunchAtLogin(service.config.Preferences().LaunchAtLogin)
 		service.startEdgeRevealWatcher()
 		service.startSessionWatcher()
 	})
@@ -113,7 +114,11 @@ func Run(assets embed.FS) error {
 func appMenu(app *App) *application.Menu {
 	root := application.NewMenu()
 	appMenu := root.AddSubmenu("Siwap")
-	appMenu.Add(app.menuText("显示主窗口", "Show Main Window")).SetAccelerator("Ctrl+Cmd+s").OnClick(func(*application.Context) { _ = app.ShowWindow() })
+	showItem := appMenu.Add(app.menuText("显示主窗口", "Show Main Window"))
+	if accel := wailsAccelerator(app.config.Preferences().GlobalShortcut); accel != "" {
+		showItem.SetAccelerator(accel)
+	}
+	showItem.OnClick(func(*application.Context) { _ = app.ShowWindow() })
 	appMenu.Add(app.menuText("隐藏主窗口", "Hide Main Window")).SetAccelerator("CmdOrCtrl+h").OnClick(func(*application.Context) { _ = app.HideWindow() })
 	appMenu.Add(app.menuText("设置...", "Settings...")).SetAccelerator("CmdOrCtrl+,").OnClick(func(*application.Context) { _ = app.RunAction("settings") })
 	appMenu.AddSeparator()

@@ -46,6 +46,8 @@ type App struct {
 	hotkey           *hotkey.Hotkey
 	hotkeyStop       chan struct{}
 	hotkeyShortcut   string
+	hotkeyGeneration atomic.Uint64
+	lastSummonAt     atomic.Int64
 	windowActionMu   sync.Mutex
 	edgeMu           sync.Mutex
 	edgeStop         chan struct{}

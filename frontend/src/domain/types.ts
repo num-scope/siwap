@@ -11,6 +11,7 @@ export type Preferences = {
   disabledTerminalIds: string[]
   harnessOrder: string[]
   globalShortcut: string
+  launchAtLogin: boolean
   launchInBackground: boolean
   worktreeBaseDir: string
   worktreeLocation: string

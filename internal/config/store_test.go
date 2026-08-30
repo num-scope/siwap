@@ -96,6 +96,9 @@ func TestDefaultWindowTogglesAreDisabled(t *testing.T) {
 	if prefs.ShowDockIcon {
 		t.Fatal("ShowDockIcon should be disabled by default")
 	}
+	if prefs.LaunchAtLogin {
+		t.Fatal("LaunchAtLogin should be disabled by default")
+	}
 	if prefs.AutoHideEnabled {
 		t.Fatal("AutoHideEnabled should be disabled by default")
 	}
@@ -141,6 +144,20 @@ func TestMergePreferencesPreservesAutoHide(t *testing.T) {
 	}
 	if merged.Preferences.AutoHideDelayMs != 300 || merged.Preferences.AutoHideRevealDelayMs != 2000 {
 		t.Fatalf("auto-hide delays were not preserved: %+v", merged.Preferences)
+	}
+}
+
+// TestUpdatePreferencesCanToggleLaunchAtLogin 验证开机自启偏好可保存
+func TestUpdatePreferencesCanToggleLaunchAtLogin(t *testing.T) {
+	store := testStore(t)
+	prefs := store.Preferences()
+	prefs.LaunchAtLogin = true
+	updated, err := store.UpdatePreferences(prefs)
+	if err != nil {
+		t.Fatalf("UpdatePreferences returned error: %v", err)
+	}
+	if !updated.LaunchAtLogin {
+		t.Fatal("LaunchAtLogin should be saved")
 	}
 }
 

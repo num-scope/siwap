@@ -18,6 +18,11 @@ func (a *App) UpdatePreferences(prefs domain.Preferences) (domain.Preferences, e
 	// Wails dev primary process on macOS. The UI language updates immediately;
 	// menu labels pick up the saved language on the next app start
 	a.registerShortcut(updated.GlobalShortcut)
+	if a.desktop != nil {
+		if applyErr := a.applyLaunchAtLogin(updated.LaunchAtLogin); applyErr != nil && err == nil {
+			err = applyErr
+		}
+	}
 	if previous.ShowDockIcon != updated.ShowDockIcon {
 		a.applyDockPreference(updated.ShowDockIcon)
 	}
